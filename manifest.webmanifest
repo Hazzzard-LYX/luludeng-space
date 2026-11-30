@@ -1,0 +1,18 @@
+{
+  "name": "噜噜 & 噔噔",
+  "short_name": "噜噔",
+  "description": "噜噜和噔噔的小宇宙",
+  "lang": "zh-CN",
+  "id": "/",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#edf1e4",
+  "theme_color": "#526b48",
+  "icons": [
+    { "src": "/assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
