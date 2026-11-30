@@ -139,7 +139,9 @@ CREATE TABLE IF NOT EXISTS packing_items (
   text TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 60),
   category TEXT NOT NULL CHECK (category IN ('docs', 'clothes', 'electronics', 'toiletries', 'health', 'other')),
   owner TEXT NOT NULL DEFAULT 'both' CHECK (owner IN ('lulu', 'dengdeng', 'both')),
-  packed INTEGER NOT NULL DEFAULT 0 CHECK (packed IN (0, 1)),
+  packed INTEGER NOT NULL DEFAULT 0 CHECK (packed IN (0, 1)), -- overall state, from the two ticks below
+  packed_lulu INTEGER NOT NULL DEFAULT 0 CHECK (packed_lulu IN (0, 1)),
+  packed_dengdeng INTEGER NOT NULL DEFAULT 0 CHECK (packed_dengdeng IN (0, 1)),
   packed_by TEXT,
   packed_at TEXT,
   created_by TEXT,

@@ -121,16 +121,43 @@
     }));
   }
 
+  function tick(item, packed) {
+    return act(postJson("/api/packing/update", { id: item.id, packed }));
+  }
+
+  // A one-person item has one box (either of us may tick it). A shared item has a box per person:
+  // it counts as packed only when both are ticked, and each person can only tick their own.
   function itemRow(item) {
     const row = el("li", item.packed ? "packing-item packed" : "packing-item");
-    const label = el("label", "packing-check");
-    const box = el("input");
-    box.type = "checkbox";
-    box.checked = item.packed;
-    box.setAttribute("aria-label", `${item.packed ? "取消已装" : "标记为已装"}：${item.text}`);
-    box.addEventListener("change", () => act(postJson("/api/packing/update", { id: item.id, packed: box.checked })));
-    label.append(box, el("span", "packing-box"), el("span", "packing-text", item.text));
-    if (item.packed && item.packed_by) label.append(el("small", "packing-by", `${OWNERS[item.packed_by] || ""}装好的`));
+    let label;
+    if (item.owner === "both") {
+      label = el("div", "packing-check packing-shared");
+      const boxes = el("span", "packing-pair");
+      ["lulu", "dengdeng"].forEach(person => {
+        const checked = Boolean(item[`packed_${person}`]);
+        const mine = me === person;
+        const box = el("button", `packing-mini${checked ? " on" : ""}${mine ? " mine" : ""}`, OWNERS[person].slice(0, 1));
+        box.type = "button";
+        box.disabled = !mine;
+        box.setAttribute("aria-pressed", String(checked));
+        box.setAttribute("aria-label", `${OWNERS[person]}${checked ? "已装好" : "还没装"}${mine ? "，点击切换" : ""}：${item.text}`);
+        box.title = mine ? (checked ? "我装好了（点击取消）" : "我装好了就点一下") : `${OWNERS[person]}${checked ? "已装好" : "还没装"}`;
+        if (mine) box.addEventListener("click", () => tick(item, !checked));
+        boxes.append(box);
+      });
+      label.append(boxes, el("span", "packing-text", item.text));
+      const waiting = ["lulu", "dengdeng"].filter(person => !item[`packed_${person}`]);
+      if (!item.packed && waiting.length === 1) label.append(el("small", "packing-by", `等${OWNERS[waiting[0]]}`));
+    } else {
+      label = el("label", "packing-check");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = item.packed;
+      box.setAttribute("aria-label", `${item.packed ? "取消已装" : "标记为已装"}：${item.text}`);
+      box.addEventListener("change", () => tick(item, box.checked));
+      label.append(box, el("span", "packing-box"), el("span", "packing-text", item.text));
+      if (item.packed && item.packed_by && item.packed_by !== item.owner) label.append(el("small", "packing-by", `${OWNERS[item.packed_by] || ""}帮忙装的`));
+    }
 
     const owner = el("button", `packing-owner owner-${item.owner}`, OWNERS[item.owner] || "一起");
     owner.type = "button";

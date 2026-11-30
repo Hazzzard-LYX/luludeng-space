@@ -1140,8 +1140,14 @@ async function deleteFeedback(request, env, url, user) {
 
 /* ---------- trip packing lists ---------- */
 
-// A packing list per trip (trip key, e.g. "georgia"). Each item has a category, who brings it
-// (噜噜 / 噔噔 / both) and a packed tick that either person can set. Deleting hides the item.
+// A packing list per trip (trip key, e.g. "georgia"). Each item has a category and who brings it
+// (噜噜 / 噔噔 / both). Each person has their own packed tick (packed_lulu / packed_dengdeng):
+// an item for one person is packed when that person's tick is set (either of us may set it);
+// an item for both is packed only when both have ticked, and each person ticks only their own.
+// `packed` stores the resulting overall state. Deleting hides the item.
+const PACKED_STATE_SQL = `packed = CASE owner
+  WHEN 'lulu' THEN packed_lulu WHEN 'dengdeng' THEN packed_dengdeng
+  ELSE (packed_lulu AND packed_dengdeng) END`;
 const PACKING_TRIPS = new Set(["georgia"]);
 const PACKING_CATEGORIES = new Set(["docs", "clothes", "electronics", "toiletries", "health", "other"]);
 const PACKING_OWNERS = new Set(["lulu", "dengdeng", "both"]);
@@ -1158,13 +1164,18 @@ async function listPacking(request, env, url, user) {
   const trip = packingTrip(url.searchParams.get("trip"));
   if (!trip) return json(request, env, { error: "没有这个旅行" }, 404);
   const { results } = await env.DB.prepare(`
-    SELECT id, text, category, owner, packed, packed_by, packed_at, created_by, created_at
+    SELECT id, text, category, owner, packed, packed_lulu, packed_dengdeng, packed_by, packed_at, created_by, created_at
     FROM packing_items WHERE trip = ?1 AND visible = 1
     ORDER BY created_at ASC, id ASC
   `).bind(trip).all();
   return json(request, env, {
     me: personOf(env, user),
-    items: (results || []).map(item => ({ ...item, packed: Boolean(item.packed) }))
+    items: (results || []).map(item => ({
+      ...item,
+      packed: Boolean(item.packed),
+      packed_lulu: Boolean(item.packed_lulu),
+      packed_dengdeng: Boolean(item.packed_dengdeng)
+    }))
   });
 }
 
@@ -1210,6 +1221,8 @@ async function createPacking(request, env, user) {
     id: crypto.randomUUID(),
     ...item,
     packed: false,
+    packed_lulu: false,
+    packed_dengdeng: false,
     packed_by: null,
     packed_at: null,
     created_by: createdBy,
@@ -1225,7 +1238,8 @@ async function createPacking(request, env, user) {
   return json(request, env, { ok: true, items: created, skipped: items.length - created.length }, 201);
 }
 
-// POST { id, packed } ticks or unticks; POST { id, owner } / { id, category } changes those.
+// POST { id, packed } ticks or unticks (see the rules above); POST { id, owner } / { id, category }
+// changes those.
 async function updatePacking(request, env, user) {
   let body;
   try {
@@ -1237,10 +1251,16 @@ async function updatePacking(request, env, user) {
   if (!id || id.length > 128) return json(request, env, { error: "缺少有效的物品 id" }, 400);
   let statement;
   if (typeof body.packed === "boolean") {
-    statement = body.packed
-      ? env.DB.prepare("UPDATE packing_items SET packed = 1, packed_by = ?2, packed_at = ?3 WHERE id = ?1 AND visible = 1")
-        .bind(id, personOf(env, user) || null, new Date().toISOString())
-      : env.DB.prepare("UPDATE packing_items SET packed = 0, packed_by = NULL, packed_at = NULL WHERE id = ?1 AND visible = 1").bind(id);
+    const item = await env.DB.prepare("SELECT owner FROM packing_items WHERE id = ?1 AND visible = 1").bind(id).first();
+    if (!item) return json(request, env, { error: "没有找到这件物品" }, 404);
+    const me = personOf(env, user);
+    // Whose tick changes: the owner's for a one-person item, your own for a shared one.
+    const person = item.owner === "both" ? me : item.owner;
+    if (!person) return json(request, env, { error: "没有认出你是噜噜还是噔噔，不能替两个人一起打勾" }, 403);
+    const column = person === "lulu" ? "packed_lulu" : "packed_dengdeng";
+    statement = env.DB.prepare(`
+      UPDATE packing_items SET ${column} = ?2, packed_by = ?3, packed_at = ?4 WHERE id = ?1 AND visible = 1
+    `).bind(id, body.packed ? 1 : 0, body.packed ? me || null : null, body.packed ? new Date().toISOString() : null);
   } else if (body.owner !== undefined) {
     if (!PACKING_OWNERS.has(body.owner)) return json(request, env, { error: "请选择谁来带" }, 400);
     statement = env.DB.prepare("UPDATE packing_items SET owner = ?2 WHERE id = ?1 AND visible = 1").bind(id, body.owner);
@@ -1252,6 +1272,8 @@ async function updatePacking(request, env, user) {
   }
   const result = await statement.run();
   if (!result.meta?.changes) return json(request, env, { error: "没有找到这件物品" }, 404);
+  // Ticks or owner changed: work out the overall packed state again.
+  await env.DB.prepare(`UPDATE packing_items SET ${PACKED_STATE_SQL} WHERE id = ?1`).bind(id).run();
   return json(request, env, { ok: true });
 }
 

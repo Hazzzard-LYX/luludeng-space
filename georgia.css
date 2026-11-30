@@ -1,5 +1,5 @@
 /* 格鲁吉亚之旅 (georgia.html): warm cream paper with Georgian wine red and the flag's five crosses. */
-.georgia-page{--wine:#8e2a32;--wine-deep:#6b1d24;--wine-pale:#f6e3e0;--paper:#fffaf3;--ink:#3b2a27;--muted:#8a7470;
+.georgia-page{height:auto;min-height:100vh;overflow:visible;display:block;--wine:#8e2a32;--wine-deep:#6b1d24;--wine-pale:#f6e3e0;--paper:#fffaf3;--ink:#3b2a27;--muted:#8a7470;
   margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0,#f3dcd5 0,transparent 40%),linear-gradient(180deg,#f8efe6,#f3ebe2 60%,#efe6dc);color:var(--ink)}
 .georgia-page .page-head{background:#fbf5ee;border-bottom:1px solid #8e2a3222}
 .georgia-page .page-head .matcha-logo{display:none}
@@ -81,3 +81,15 @@
   .packing-form button{grid-column:1/-1}
   .packing-list{grid-template-columns:1fr}
 }
+
+/* shared items: one small box per person (噜 / 噔); only your own box can be ticked */
+.packing-pair{flex:none;display:flex;gap:4px}
+.packing-mini{width:22px;height:22px;padding:0;border:1.5px solid #c9b2ae;background:#fff;color:#b39c98;font:inherit;font-size:11px;line-height:1;cursor:default}
+.packing-mini.mine{border-color:#b98a86;color:var(--wine);cursor:pointer}
+.packing-mini.mine:hover{background:var(--wine-pale)}
+.packing-mini.on{background:var(--wine);border-color:var(--wine);color:#fffaf3}
+.packing-mini.on:not(.mine){background:#c99a96;border-color:#c99a96}
+.packing-mini:disabled{opacity:1}
+.packing-mini:focus-visible{outline:2px solid var(--wine);outline-offset:1px}
+.packing-shared{cursor:default}
+.packing-hint{margin:4px 0 0;font-size:11px;color:var(--muted)}
