@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>格鲁吉亚之旅｜LuLu & DengDeng</title><link rel="stylesheet" href="pages.css?v=20261130b"><link rel="stylesheet" href="georgia.css?v=20261130a"><script src="auth.js"></script></head>
+<body class="page georgia-page"><header class="page-head"><a class="back" href="index.html">← 返回首页</a><a class="matcha-logo" href="index.html">噜噜 <b>&amp;</b> 噔噔</a><a href="places.html" class="next-link">地图册 →</a></header>
+<main class="georgia-main">
+  <section class="georgia-hero" aria-labelledby="georgia-title">
+    <svg class="georgia-mountains" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 220 L0 150 L120 92 L190 128 L300 40 L380 104 L470 64 L560 132 L650 58 L720 18 L800 86 L880 60 L980 120 L1060 76 L1200 140 L1200 220 Z" fill="currentColor" opacity=".18"/><path d="M0 220 L0 182 L150 130 L260 168 L380 120 L520 176 L640 118 L760 160 L900 112 L1040 168 L1200 130 L1200 220 Z" fill="currentColor" opacity=".3"/><path d="M700 32 L720 18 L742 34 L730 30 L720 38 L710 30 Z" fill="#fffaf3" opacity=".9"/><path d="M286 52 L300 40 L314 54 L304 50 L298 58 L292 50 Z" fill="#fffaf3" opacity=".9"/></svg>
+    <div class="georgia-flag" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <span class="georgia-kicker">A SPECIAL JOURNEY · საქართველო</span>
+    <h1 id="georgia-title">格鲁吉亚之旅</h1>
+    <p class="georgia-hello"><b lang="ka">გამარჯობა</b> · 你好，高加索</p>
+    <p class="georgia-lead">雪山、葡萄酒和古老的教堂。出发之前，先把要带的东西一件一件装进行李箱。</p>
+  </section>
+
+  <section class="packing" aria-labelledby="packing-title">
+    <header class="packing-head">
+      <div><small>PACKING LIST</small><h2 id="packing-title">物品清单</h2></div>
+      <div class="packing-progress" aria-live="polite"><span id="packing-progress-text">—</span><div class="packing-bar"><i id="packing-bar"></i></div></div>
+    </header>
+
+    <form id="packing-form" class="packing-form">
+      <input id="packing-text" type="text" maxlength="60" placeholder="要带什么？比如：转换插头" aria-label="物品名称" required>
+      <select id="packing-category" aria-label="分类"></select>
+      <select id="packing-owner" aria-label="谁来带"><option value="both">一起</option><option value="lulu">噜噜</option><option value="dengdeng">噔噔</option></select>
+      <button type="submit">＋ 加入清单</button>
+    </form>
+    <p id="packing-status" class="packing-status" role="status" aria-live="polite"></p>
+
+    <nav class="packing-filters" id="packing-filters" aria-label="筛选"></nav>
+    <div id="packing-list" class="packing-list"><p class="packing-empty">正在打开行李箱……</p></div>
+  </section>
+</main>
+<script src="api.js?v=20261125a"></script><script src="georgia.js?v=20261130a"></script></body></html>

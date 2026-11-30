@@ -1,0 +1,83 @@
+/* 格鲁吉亚之旅 (georgia.html): warm cream paper with Georgian wine red and the flag's five crosses. */
+.georgia-page{--wine:#8e2a32;--wine-deep:#6b1d24;--wine-pale:#f6e3e0;--paper:#fffaf3;--ink:#3b2a27;--muted:#8a7470;
+  margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0,#f3dcd5 0,transparent 40%),linear-gradient(180deg,#f8efe6,#f3ebe2 60%,#efe6dc);color:var(--ink)}
+.georgia-page .page-head{background:#fbf5ee;border-bottom:1px solid #8e2a3222}
+.georgia-page .page-head .matcha-logo{display:none}
+.georgia-page .page-head a{color:var(--wine)}
+.georgia-main{max-width:980px;margin:0 auto;padding:0 24px 60px}
+
+/* hero */
+.georgia-hero{position:relative;overflow:hidden;margin:26px 0 30px;padding:54px 40px 110px;text-align:center;background:linear-gradient(160deg,#fffaf3,#f7e9e1);border:1px solid #8e2a3222;box-shadow:0 18px 44px #6b1d2414;color:var(--wine)}
+.georgia-mountains{position:absolute;left:0;right:0;bottom:0;width:100%;height:100px;color:var(--wine);pointer-events:none}
+.georgia-flag{position:relative;width:66px;height:44px;margin:0 auto 18px;background:#fff;border:1px solid #8e2a3233;box-shadow:0 4px 12px #6b1d241f}
+.georgia-flag::before,.georgia-flag::after{content:"";position:absolute;background:#d42a2a}
+.georgia-flag::before{left:0;right:0;top:50%;height:8px;transform:translateY(-50%)}
+.georgia-flag::after{top:0;bottom:0;left:50%;width:8px;transform:translateX(-50%)}
+.georgia-flag i{position:absolute;width:9px;height:9px;background:linear-gradient(#d42a2a,#d42a2a) center/100% 3px no-repeat,linear-gradient(#d42a2a,#d42a2a) center/3px 100% no-repeat}
+.georgia-flag i:nth-child(1){left:9px;top:5px}.georgia-flag i:nth-child(2){right:9px;top:5px}.georgia-flag i:nth-child(3){left:9px;bottom:5px}.georgia-flag i:nth-child(4){right:9px;bottom:5px}
+.georgia-kicker{position:relative;font:600 11px "Cormorant Garamond",serif;letter-spacing:.28em;color:#a5585c}
+.georgia-hero h1{position:relative;margin:10px 0 8px;font-size:clamp(38px,6vw,60px);font-weight:500;letter-spacing:.08em;color:var(--wine-deep)}
+.georgia-hello{position:relative;margin:0;font-size:15px;color:#8a4a4c}
+.georgia-hello b{font-weight:600;letter-spacing:.04em}
+.georgia-lead{position:relative;max-width:440px;margin:16px auto 0;font-size:13px;line-height:1.9;color:var(--muted)}
+
+/* packing list */
+.packing{padding:30px 32px 34px;background:var(--paper);border:1px solid #8e2a321f;box-shadow:0 14px 36px #6b1d2412}
+.packing-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.packing-head small{font:600 10px "Cormorant Garamond",serif;letter-spacing:.26em;color:#a5585c}
+.packing-head h2{margin:6px 0 0;font-size:30px;font-weight:500;color:var(--wine-deep)}
+.packing-progress{min-width:220px;text-align:right;font-size:13px;color:var(--wine)}
+.packing-bar{height:8px;margin-top:8px;background:#efdcd6;border-radius:4px;overflow:hidden}
+.packing-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b84a4f,var(--wine));transition:width .35s ease}
+
+.packing-form{display:grid;grid-template-columns:1fr 150px 96px auto;gap:8px;margin-top:22px}
+.packing-form input,.packing-form select{height:42px;border:1px solid #8e2a3238;background:#fff;padding:0 12px;font:inherit;font-size:13px;color:var(--ink);border-radius:0;outline:0}
+.packing-form input:focus,.packing-form select:focus{border-color:var(--wine);box-shadow:0 0 0 3px #8e2a321f}
+.packing-form button{height:42px;padding:0 18px;border:0;background:var(--wine);color:#fffaf3;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}
+.packing-form button:hover{background:var(--wine-deep)}
+.packing-form button:disabled{opacity:.6;cursor:wait}
+.packing-status{min-height:18px;margin:8px 0 0;font-size:12px;color:var(--wine)}
+
+.packing-filters{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 6px}
+.packing-filters button{height:30px;padding:0 12px;border:1px solid #8e2a3230;border-radius:15px;background:#fff;color:#7d5a57;font:inherit;font-size:12px;cursor:pointer}
+.packing-filters button.active{background:var(--wine);border-color:var(--wine);color:#fffaf3}
+
+.packing-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 26px;margin-top:14px}
+.packing-group h3{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid #8e2a3226;font-size:15px;font-weight:600;color:var(--wine-deep)}
+.packing-group h3 small{font-size:11px;font-weight:400;color:var(--muted)}
+.packing-group ul{list-style:none;margin:0;padding:0}
+.packing-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #8e2a321a}
+.packing-check{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
+.packing-check input{position:absolute;opacity:0;width:1px;height:1px}
+.packing-box{flex:none;width:20px;height:20px;border:1.5px solid #b98a86;background:#fff;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.packing-box::after{content:"";width:6px;height:11px;border:solid #fffaf3;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px);opacity:0}
+.packing-check input:checked+.packing-box{background:var(--wine);border-color:var(--wine)}
+.packing-check input:checked+.packing-box::after{opacity:1}
+.packing-check input:focus-visible+.packing-box{box-shadow:0 0 0 3px #8e2a3233}
+.packing-text{font-size:14px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.packing-item.packed .packing-text{color:#b2a19d;text-decoration:line-through;text-decoration-color:#c9a7a3}
+.packing-by{flex:none;font-size:10px;color:#b2a19d}
+.packing-owner{flex:none;height:24px;min-width:44px;padding:0 9px;border:0;border-radius:12px;font:inherit;font-size:11px;cursor:pointer}
+.packing-owner.owner-both{background:#efe6dc;color:#7d5a57}
+.packing-owner.owner-lulu{background:#e4ecda;color:#4f6a45}
+.packing-owner.owner-dengdeng{background:#f6e3e0;color:var(--wine)}
+.packing-remove{flex:none;width:24px;height:24px;border:0;background:none;color:#c2aaa6;font-size:17px;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s,color .15s}
+.packing-item:hover .packing-remove,.packing-remove:focus-visible{opacity:1}
+.packing-remove:hover{color:var(--wine)}
+@media(hover:none){.packing-remove{opacity:1}}
+.packing-empty{grid-column:1/-1;margin:20px 0;font-size:13px;color:var(--muted)}
+.packing-suggest{grid-column:1/-1;padding:26px;text-align:center;border:1px dashed #8e2a3240;background:#fdf5f1}
+.packing-suggest p{max-width:420px;margin:0 auto 16px;font-size:13px;line-height:1.9;color:var(--muted)}
+.packing-suggest button{height:42px;padding:0 22px;border:0;background:var(--wine);color:#fffaf3;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}
+.packing-suggest button:disabled{opacity:.6;cursor:wait}
+
+@media(max-width:760px){
+  .georgia-main{padding:0 10px 40px}
+  .georgia-hero{margin:12px 0 14px;padding:38px 18px 84px}.georgia-mountains{height:72px}
+  .packing{padding:22px 16px 26px}
+  .packing-progress{min-width:0;width:100%;text-align:left}
+  .packing-form{grid-template-columns:1fr 1fr}
+  .packing-form input{grid-column:1/-1}
+  .packing-form button{grid-column:1/-1}
+  .packing-list{grid-template-columns:1fr}
+}

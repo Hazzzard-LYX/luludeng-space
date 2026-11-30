@@ -15,6 +15,8 @@ const FOOD_PHOTOS_PATH = "/api/food/photos";
 const FOOD_FILE_PREFIX = "/api/food/file/";
 const FEEDBACK_PATH = "/api/feedback";
 const FEEDBACK_CHECK_PATH = "/api/feedback/check";
+const PACKING_PATH = "/api/packing";
+const PACKING_UPDATE_PATH = "/api/packing/update";
 const SESSION_PATH = "/api/session";
 const LOGIN_PATH = "/api/login";
 const ACCESS_CERTS_TTL_MS = 60 * 60 * 1000;
@@ -1136,6 +1138,131 @@ async function deleteFeedback(request, env, url, user) {
   return json(request, env, { ok: true });
 }
 
+/* ---------- trip packing lists ---------- */
+
+// A packing list per trip (trip key, e.g. "georgia"). Each item has a category, who brings it
+// (噜噜 / 噔噔 / both) and a packed tick that either person can set. Deleting hides the item.
+const PACKING_TRIPS = new Set(["georgia"]);
+const PACKING_CATEGORIES = new Set(["docs", "clothes", "electronics", "toiletries", "health", "other"]);
+const PACKING_OWNERS = new Set(["lulu", "dengdeng", "both"]);
+const MAX_PACKING_TEXT_LENGTH = 60;
+const MAX_PACKING_ITEMS = 300;
+const MAX_PACKING_BATCH = 60;
+
+function packingTrip(value) {
+  const trip = cleanString(value);
+  return PACKING_TRIPS.has(trip) ? trip : "";
+}
+
+async function listPacking(request, env, url, user) {
+  const trip = packingTrip(url.searchParams.get("trip"));
+  if (!trip) return json(request, env, { error: "没有这个旅行" }, 404);
+  const { results } = await env.DB.prepare(`
+    SELECT id, text, category, owner, packed, packed_by, packed_at, created_by, created_at
+    FROM packing_items WHERE trip = ?1 AND visible = 1
+    ORDER BY created_at ASC, id ASC
+  `).bind(trip).all();
+  return json(request, env, {
+    me: personOf(env, user),
+    items: (results || []).map(item => ({ ...item, packed: Boolean(item.packed) }))
+  });
+}
+
+// POST { trip, items: [{ text, category, owner }] } adds one or more items (the suggested list
+// is added in one go). Items whose text is already on the list are skipped.
+async function createPacking(request, env, user) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (bodyError) {
+    return jsonBodyError(request, env, bodyError);
+  }
+  const trip = packingTrip(body.trip);
+  if (!trip) return json(request, env, { error: "没有这个旅行" }, 404);
+  const incoming = Array.isArray(body.items) ? body.items : [];
+  if (!incoming.length || incoming.length > MAX_PACKING_BATCH) {
+    return json(request, env, { error: `一次可以添加 1-${MAX_PACKING_BATCH} 件物品` }, 400);
+  }
+  const items = [];
+  for (const raw of incoming) {
+    const text = cleanString(raw && raw.text);
+    const category = cleanString(raw && raw.category);
+    const owner = cleanString(raw && raw.owner) || "both";
+    if (!text || text.length > MAX_PACKING_TEXT_LENGTH) {
+      return json(request, env, { error: `物品名称需要 1-${MAX_PACKING_TEXT_LENGTH} 个字` }, 400);
+    }
+    if (!PACKING_CATEGORIES.has(category)) return json(request, env, { error: "物品分类无效" }, 400);
+    if (!PACKING_OWNERS.has(owner)) return json(request, env, { error: "请选择谁来带" }, 400);
+    items.push({ text, category, owner });
+  }
+
+  const { results } = await env.DB.prepare(
+    "SELECT text FROM packing_items WHERE trip = ?1 AND visible = 1"
+  ).bind(trip).all();
+  const existing = new Set((results || []).map(row => row.text));
+  const fresh = items.filter(item => !existing.has(item.text) && existing.add(item.text));
+  if ((results || []).length + fresh.length > MAX_PACKING_ITEMS) {
+    return json(request, env, { error: `清单最多 ${MAX_PACKING_ITEMS} 件物品` }, 409);
+  }
+  const createdBy = personOf(env, user) || null;
+  const base = Date.now();
+  const created = fresh.map((item, index) => ({
+    id: crypto.randomUUID(),
+    ...item,
+    packed: false,
+    packed_by: null,
+    packed_at: null,
+    created_by: createdBy,
+    // Keep the given order when several items are added at once.
+    created_at: new Date(base + index).toISOString()
+  }));
+  if (created.length) {
+    await env.DB.batch(created.map(item => env.DB.prepare(`
+      INSERT INTO packing_items (id, trip, text, category, owner, packed, created_by, created_at, visible)
+      VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, 1)
+    `).bind(item.id, trip, item.text, item.category, item.owner, item.created_by, item.created_at)));
+  }
+  return json(request, env, { ok: true, items: created, skipped: items.length - created.length }, 201);
+}
+
+// POST { id, packed } ticks or unticks; POST { id, owner } / { id, category } changes those.
+async function updatePacking(request, env, user) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (bodyError) {
+    return jsonBodyError(request, env, bodyError);
+  }
+  const id = cleanString(body.id);
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的物品 id" }, 400);
+  let statement;
+  if (typeof body.packed === "boolean") {
+    statement = body.packed
+      ? env.DB.prepare("UPDATE packing_items SET packed = 1, packed_by = ?2, packed_at = ?3 WHERE id = ?1 AND visible = 1")
+        .bind(id, personOf(env, user) || null, new Date().toISOString())
+      : env.DB.prepare("UPDATE packing_items SET packed = 0, packed_by = NULL, packed_at = NULL WHERE id = ?1 AND visible = 1").bind(id);
+  } else if (body.owner !== undefined) {
+    if (!PACKING_OWNERS.has(body.owner)) return json(request, env, { error: "请选择谁来带" }, 400);
+    statement = env.DB.prepare("UPDATE packing_items SET owner = ?2 WHERE id = ?1 AND visible = 1").bind(id, body.owner);
+  } else if (body.category !== undefined) {
+    if (!PACKING_CATEGORIES.has(body.category)) return json(request, env, { error: "物品分类无效" }, 400);
+    statement = env.DB.prepare("UPDATE packing_items SET category = ?2 WHERE id = ?1 AND visible = 1").bind(id, body.category);
+  } else {
+    return json(request, env, { error: "没有要修改的内容" }, 400);
+  }
+  const result = await statement.run();
+  if (!result.meta?.changes) return json(request, env, { error: "没有找到这件物品" }, 404);
+  return json(request, env, { ok: true });
+}
+
+async function deletePacking(request, env, url) {
+  const id = cleanString(url.searchParams.get("id"));
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的物品 id" }, 400);
+  const result = await env.DB.prepare("UPDATE packing_items SET visible = 0 WHERE id = ?1 AND visible = 1").bind(id).run();
+  if (!result.meta?.changes) return json(request, env, { error: "没有找到这件物品" }, 404);
+  return json(request, env, { ok: true });
+}
+
 /* ---------- router ---------- */
 
 async function route(request, env, url, user, ctx) {
@@ -1249,6 +1376,18 @@ async function route(request, env, url, user, ctx) {
 
   if (pathname === FEEDBACK_CHECK_PATH) {
     if (method === "POST") return checkFeedback(request, env, user);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === PACKING_PATH) {
+    if (method === "GET") return listPacking(request, env, url, user);
+    if (method === "POST") return createPacking(request, env, user);
+    if (method === "DELETE") return deletePacking(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === PACKING_UPDATE_PATH) {
+    if (method === "POST") return updatePacking(request, env, user);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 
