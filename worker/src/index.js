@@ -17,6 +17,7 @@ const FEEDBACK_PATH = "/api/feedback";
 const FEEDBACK_CHECK_PATH = "/api/feedback/check";
 const PACKING_PATH = "/api/packing";
 const PACKING_UPDATE_PATH = "/api/packing/update";
+const TRIP_NOTES_PATH = "/api/trip-notes";
 const SESSION_PATH = "/api/session";
 const LOGIN_PATH = "/api/login";
 const ACCESS_CERTS_TTL_MS = 60 * 60 * 1000;
@@ -1285,6 +1286,71 @@ async function deletePacking(request, env, url) {
   return json(request, env, { ok: true });
 }
 
+/* ---------- trip day notes ---------- */
+
+// Notes for each day of a trip (行程备忘). Either person can add notes to any day in the trip's
+// date range; a note can be removed by the person who wrote it.
+const TRIP_DAYS = { georgia: ["2026-12-08", "2026-12-21"] };
+const MAX_TRIP_NOTE_LENGTH = 200;
+const MAX_TRIP_NOTES_PER_DAY = 30;
+
+async function listTripNotes(request, env, url, user) {
+  const trip = cleanString(url.searchParams.get("trip"));
+  const range = TRIP_DAYS[trip];
+  if (!range) return json(request, env, { error: "没有这个旅行" }, 404);
+  const { results } = await env.DB.prepare(`
+    SELECT id, day, text, created_by, created_at
+    FROM trip_notes WHERE trip = ?1 AND visible = 1
+    ORDER BY day ASC, created_at ASC, id ASC
+  `).bind(trip).all();
+  return json(request, env, { me: personOf(env, user), from: range[0], to: range[1], notes: results || [] });
+}
+
+async function createTripNote(request, env, user) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (bodyError) {
+    return jsonBodyError(request, env, bodyError);
+  }
+  const trip = cleanString(body.trip);
+  const range = TRIP_DAYS[trip];
+  if (!range) return json(request, env, { error: "没有这个旅行" }, 404);
+  const day = cleanString(body.day);
+  const text = cleanString(body.text);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < range[0] || day > range[1]) {
+    return json(request, env, { error: "这一天不在旅行日期里" }, 400);
+  }
+  if (!text || text.length > MAX_TRIP_NOTE_LENGTH) {
+    return json(request, env, { error: `备忘需要 1-${MAX_TRIP_NOTE_LENGTH} 个字` }, 400);
+  }
+  const me = personOf(env, user);
+  if (!me) return json(request, env, { error: "没有认出你是噜噜还是噔噔，请检查 WISH_OWNERS 设置" }, 403);
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM trip_notes WHERE trip = ?1 AND day = ?2 AND visible = 1"
+  ).bind(trip, day).first();
+  if (count && count.n >= MAX_TRIP_NOTES_PER_DAY) {
+    return json(request, env, { error: `每天最多 ${MAX_TRIP_NOTES_PER_DAY} 条备忘` }, 409);
+  }
+  const note = { id: crypto.randomUUID(), day, text, created_by: me, created_at: new Date().toISOString() };
+  await env.DB.prepare(`
+    INSERT INTO trip_notes (id, trip, day, text, created_by, created_at, visible)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)
+  `).bind(note.id, trip, note.day, note.text, note.created_by, note.created_at).run();
+  return json(request, env, { ok: true, note }, 201);
+}
+
+async function deleteTripNote(request, env, url, user) {
+  const id = cleanString(url.searchParams.get("id"));
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的备忘 id" }, 400);
+  const me = personOf(env, user);
+  const note = await env.DB.prepare("SELECT created_by FROM trip_notes WHERE id = ?1 AND visible = 1").bind(id).first();
+  if (!note) return json(request, env, { error: "没有找到这条备忘" }, 404);
+  if (!me || note.created_by !== me) return json(request, env, { error: "只能删除自己写的备忘" }, 403);
+  await env.DB.prepare("UPDATE trip_notes SET visible = 0 WHERE id = ?1").bind(id).run();
+  return json(request, env, { ok: true });
+}
+
 /* ---------- router ---------- */
 
 async function route(request, env, url, user, ctx) {
@@ -1410,6 +1476,13 @@ async function route(request, env, url, user, ctx) {
 
   if (pathname === PACKING_UPDATE_PATH) {
     if (method === "POST") return updatePacking(request, env, user);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === TRIP_NOTES_PATH) {
+    if (method === "GET") return listTripNotes(request, env, url, user);
+    if (method === "POST") return createTripNote(request, env, user);
+    if (method === "DELETE") return deleteTripNote(request, env, url, user);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 

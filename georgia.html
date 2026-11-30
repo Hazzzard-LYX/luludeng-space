@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest?v=2"><meta name="theme-color" content="#526b48"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="噜噔"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png?v=2"><link rel="icon" type="image/png" sizes="32x32" href="assets/app/favicon-32.png?v=2"><title>格鲁吉亚之旅｜LuLu & DengDeng</title><link rel="stylesheet" href="pages.css?v=20261130c"><link rel="stylesheet" href="georgia.css?v=20261130b"><script src="auth.js"></script></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest?v=2"><meta name="theme-color" content="#526b48"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="噜噔"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png?v=2"><link rel="icon" type="image/png" sizes="32x32" href="assets/app/favicon-32.png?v=2"><title>格鲁吉亚之旅｜LuLu & DengDeng</title><link rel="stylesheet" href="pages.css?v=20261130c"><link rel="stylesheet" href="georgia.css?v=20261130c"><script src="auth.js"></script></head>
 <body class="page georgia-page"><header class="page-head"><a class="back" href="index.html">← 返回首页</a><a class="matcha-logo" href="index.html">噜噜 <b>&amp;</b> 噔噔</a><a href="places.html" class="next-link">地图册 →</a></header>
 <main class="georgia-main">
   <section class="georgia-hero" aria-labelledby="georgia-title">
@@ -8,7 +8,10 @@
     <h1 id="georgia-title">格鲁吉亚之旅</h1>
     <p class="georgia-hello"><b lang="ka">გამარჯობა</b> · 你好，高加索</p>
     <p class="georgia-lead">雪山、葡萄酒和古老的教堂。出发之前，先把要带的东西一件一件装进行李箱。</p>
+    <p class="georgia-dates">12.8 — 12.21 · 14 天</p>
   </section>
+
+  <nav class="georgia-jump" aria-label="页面内跳转"><a href="#packing-title">🧳 物品清单</a><a href="#notes-title">📅 行程备忘</a></nav>
 
   <section class="packing" aria-labelledby="packing-title">
     <header class="packing-head">
@@ -27,5 +30,14 @@
     <nav class="packing-filters" id="packing-filters" aria-label="筛选"></nav>
     <div id="packing-list" class="packing-list"><p class="packing-empty">正在打开行李箱……</p></div>
   </section>
+
+  <section class="trip-notes" aria-labelledby="notes-title">
+    <header class="packing-head">
+      <div><small>DAY BY DAY</small><h2 id="notes-title">行程备忘</h2></div>
+      <p class="trip-notes-summary" id="notes-summary" aria-live="polite"></p>
+    </header>
+    <p class="packing-hint">每天都可以写一条或几条，比如要去的地方、订好的车、别忘了的事。自己写的可以删掉。</p>
+    <div id="notes-days" class="notes-days"><p class="packing-empty">正在翻开行程本……</p></div>
+  </section>
 </main>
-<script src="api.js?v=20261125a"></script><script src="georgia.js?v=20261130b"></script></body></html>
+<script src="api.js?v=20261125a"></script><script src="georgia.js?v=20261130b"></script><script src="trip-notes.js?v=20261130a"></script></body></html>
