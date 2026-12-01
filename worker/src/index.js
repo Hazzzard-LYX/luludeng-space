@@ -30,6 +30,7 @@ const MAX_BODY_LENGTH = 65536; // 5000 Chinese characters are ~15 KB as UTF-8 JS
 const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 const MAX_PLACE_LENGTH = 50;
 const MAX_PHOTO_NAME_LENGTH = 120;
+const MAX_PHOTOS_PER_UPLOAD = 20; // photos uploaded together for one address and confirmed on the map in one go
 const MAX_FEEDBACK_LENGTH = 500;
 const MAX_FEEDBACK_REASON_LENGTH = 100;
 const MAX_FEEDBACK_DONE_NOTE_LENGTH = 200;
@@ -484,11 +485,16 @@ async function confirmPhoto(request, env) {
     return jsonBodyError(request, env, error);
   }
 
-  const pendingId = cleanString(body.pendingId);
+  // Several photos uploaded together for one new address arrive as `pendingIds`; a single `pendingId` still works.
+  const rawIds = Array.isArray(body.pendingIds) ? body.pendingIds : [body.pendingId];
+  const pendingIds = [...new Set(rawIds.map(cleanString).filter(id => id && id.length <= 128))];
   const lat = Number(body.lat);
   const lng = Number(body.lng);
-  if (!pendingId || pendingId.length > 128) {
+  if (!pendingIds.length) {
     return json(request, env, { error: "缺少待确认的照片" }, 400);
+  }
+  if (pendingIds.length > MAX_PHOTOS_PER_UPLOAD) {
+    return json(request, env, { error: `一次最多确认 ${MAX_PHOTOS_PER_UPLOAD} 张照片` }, 400);
   }
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90) {
     return json(request, env, { error: "地图位置无效" }, 400);
@@ -496,23 +502,28 @@ async function confirmPhoto(request, env) {
   // Leaflet keeps going past ±180 when the world wraps; bring it back into range.
   const wrappedLng = ((((lng + 180) % 360) + 360) % 360) - 180;
 
-  const photo = await env.DB.prepare(
-    "SELECT id, place FROM photos WHERE id = ?1 AND status = 'pending'"
-  ).bind(pendingId).first();
-  if (!photo) {
-    return json(request, env, { error: "没有找到这张待确认的照片，可能已经确认过了" }, 404);
+  const slots = pendingIds.map((_, index) => `?${index + 1}`).join(", ");
+  const { results } = await env.DB.prepare(
+    `SELECT id, place FROM photos WHERE id IN (${slots}) AND status = 'pending'`
+  ).bind(...pendingIds).all();
+  const found = results || [];
+  if (!found.length) {
+    return json(request, env, { error: "没有找到待确认的照片，可能已经确认过了" }, 404);
   }
+  // One pin per confirmation: only photos waiting for the same address as the first one are shown.
+  const place = (found.find(row => row.id === pendingIds[0]) || found[0]).place;
+  const confirmIds = found.filter(row => row.place === place).map(row => row.id);
 
   const createdAt = new Date().toISOString();
   await env.DB.batch([
     env.DB.prepare(`
       INSERT INTO places (name, lat, lng, created_at) VALUES (?1, ?2, ?3, ?4)
       ON CONFLICT(name) DO NOTHING
-    `).bind(photo.place, lat, wrappedLng, createdAt),
-    env.DB.prepare("UPDATE photos SET status = 'visible' WHERE id = ?1").bind(photo.id)
+    `).bind(place, lat, wrappedLng, createdAt),
+    ...confirmIds.map(id => env.DB.prepare("UPDATE photos SET status = 'visible' WHERE id = ?1 AND status = 'pending'").bind(id))
   ]);
 
-  return json(request, env, { ok: true, place: { name: photo.place, lat, lng: wrappedLng } });
+  return json(request, env, { ok: true, confirmed: confirmIds.length, place: { name: place, lat, lng: wrappedLng } });
 }
 
 async function deletePhoto(request, env, url) {

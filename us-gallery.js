@@ -166,9 +166,16 @@ viewer.addEventListener("touchend", event => {
 const form = document.getElementById("upload-form"), fileInput = document.getElementById("photo-file"), addressInput = document.getElementById("photo-address"),
   fileLabel = document.getElementById("file-label"), status = document.getElementById("upload-status");
 const fileDrop = form.querySelector(".file-drop");
-const EMPTY_FILE_LABEL = matchMedia("(hover:hover) and (pointer:fine)").matches ? "选择或拖入一张照片" : "选择本地照片";
+// Several photos can go up together; they all get the same address (one footprint on the map).
+const MAX_PHOTOS_PER_UPLOAD = 20;
+const EMPTY_FILE_LABEL = matchMedia("(hover:hover) and (pointer:fine)").matches ? "选择或拖入照片（可多张）" : "选择本地照片（可多张）";
 fileLabel.textContent = EMPTY_FILE_LABEL;
-fileInput.addEventListener("change", () => { fileLabel.textContent = fileInput.files[0]?.name || EMPTY_FILE_LABEL; });
+fileInput.addEventListener("change", () => {
+  const files = [...fileInput.files];
+  fileLabel.textContent = files.length > 1 ? `已选 ${files.length} 张照片` : files[0]?.name || EMPTY_FILE_LABEL;
+  if (files.length > MAX_PHOTOS_PER_UPLOAD) status.textContent = `一次最多上传 ${MAX_PHOTOS_PER_UPLOAD} 张，请少选一些。`;
+  else if (status.textContent.startsWith("一次最多上传")) status.textContent = "";
+});
 
 /* ---------- drag and drop (desktop) ---------- */
 // A photo dragged anywhere onto the page opens the upload panel and lands in the file picker.
@@ -203,10 +210,10 @@ window.addEventListener("drop", event => {
   const images = [...event.dataTransfer.files].filter(file => file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name));
   if (!images.length) { status.textContent = "拖进来的不是照片，请拖入 JPG、PNG、WEBP、GIF 或 AVIF。"; return; }
   const picked = new DataTransfer();
-  picked.items.add(images[0]);
+  images.slice(0, MAX_PHOTOS_PER_UPLOAD).forEach(file => picked.items.add(file));
   fileInput.files = picked.files;
   fileInput.dispatchEvent(new Event("change"));
-  status.textContent = images.length > 1 ? "一次只能上传一张，已选第一张。" : "";
+  status.textContent = images.length > MAX_PHOTOS_PER_UPLOAD ? `一次最多上传 ${MAX_PHOTOS_PER_UPLOAD} 张，已选前 ${MAX_PHOTOS_PER_UPLOAD} 张。` : "";
   addressInput.focus();
 });
 
@@ -248,7 +255,7 @@ function setUploadAvailability() {
   status.textContent = photoServiceOnline ? "" : "照片服务暂时连不上，现在只能浏览照片。";
 }
 
-function uploadPhoto(file, address) {
+function uploadPhoto(file, address, onProgress) {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest(),
       url = api.url(`/api/photos?address=${encodeURIComponent(address)}&filename=${encodeURIComponent(file.name)}`);
@@ -256,10 +263,7 @@ function uploadPhoto(file, address) {
     request.withCredentials = true;
     request.setRequestHeader("Content-Type", file.type || "application/octet-stream");
     request.upload.addEventListener("progress", event => {
-      if (event.lengthComputable) {
-        const percent = Math.min(99, Math.round(event.loaded / event.total * 100));
-        status.textContent = `正在上传照片… ${percent}%`;
-      }
+      if (event.lengthComputable) onProgress(Math.min(99, Math.round(event.loaded / event.total * 100)));
     });
     request.addEventListener("load", () => {
       let result;
@@ -274,28 +278,62 @@ function uploadPhoto(file, address) {
   });
 }
 
+const PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif", "avif"];
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+
+function photoProblem(file) {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (!PHOTO_EXTENSIONS.includes(extension)) return "格式不支持";
+  if (file.size > MAX_PHOTO_BYTES) return "超过 25MB";
+  return "";
+}
+
+// Photos go up one after another with the same address. A known address shows them right away; a new address keeps
+// them waiting until the footprint is placed on the map, where all of them are confirmed together.
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  const file = fileInput.files[0], address = addressInput.value.trim(), button = form.querySelector("button"),
-    extension = file?.name.split(".").pop()?.toLowerCase();
-  if (!file || !address) { status.textContent = "请选择照片并填写地址。"; return; }
-  if (!["jpg", "jpeg", "png", "webp", "gif", "avif"].includes(extension)) { status.textContent = "暂不支持这种格式，请选择 JPG、PNG、WEBP、GIF 或 AVIF。"; return; }
-  if (file.size > 25 * 1024 * 1024) { status.textContent = "照片不能超过 25MB。"; return; }
-  button.disabled = true;
-  status.textContent = "正在准备上传… 0%";
-  try {
-    const result = await uploadPhoto(file, address);
-    if (result.needsLocation) {
-      status.textContent = "照片已暂存，正在前往地图添加足迹…";
-      location.href = `places.html?pending=${encodeURIComponent(result.pendingId)}&address=${encodeURIComponent(result.address)}`;
-      return;
-    }
-    status.textContent = "照片已保存到现有地址，正在刷新照片墙…";
-    setTimeout(() => location.reload(), 350);
-  } catch (error) {
-    status.textContent = error.message || "上传失败，请重试。";
-    button.disabled = false;
+  const files = [...fileInput.files], address = addressInput.value.trim(), button = form.querySelector("button");
+  if (!files.length || !address) { status.textContent = "请选择照片并填写地址。"; return; }
+  if (files.length > MAX_PHOTOS_PER_UPLOAD) { status.textContent = `一次最多上传 ${MAX_PHOTOS_PER_UPLOAD} 张，请少选一些。`; return; }
+  const problems = files.map(file => [file, photoProblem(file)]).filter(([, problem]) => problem);
+  if (problems.length) {
+    const list = problems.slice(0, 3).map(([file, problem]) => `${file.name}（${problem}）`).join("、");
+    status.textContent = `${files.length > 1 ? "这些照片不能上传" : "这张照片不能上传"}：${list}${problems.length > 3 ? ` 等 ${problems.length} 张` : ""}。支持 JPG、PNG、WEBP、GIF、AVIF，每张最大 25MB。`;
+    return;
   }
+
+  button.disabled = true;
+  const pendingIds = [], failed = [];
+  let saved = 0, placeAddress = address;
+  for (const [index, file] of files.entries()) {
+    const which = files.length > 1 ? `第 ${index + 1} / ${files.length} 张` : "照片";
+    status.textContent = `正在上传${which}… 0%`;
+    try {
+      const result = await uploadPhoto(file, address, percent => { status.textContent = `正在上传${which}… ${percent}%`; });
+      saved += 1;
+      placeAddress = result.address || placeAddress;
+      if (result.needsLocation && result.pendingId) pendingIds.push(result.pendingId);
+    } catch (error) {
+      failed.push(`${file.name}（${error.message || "上传失败"}）`);
+    }
+  }
+
+  if (!saved) {
+    status.textContent = failed.length === 1 ? `上传失败：${failed[0]}` : `${failed.length} 张都没有上传成功：${failed.slice(0, 2).join("、")}`;
+    button.disabled = false;
+    return;
+  }
+  const failedNote = failed.length ? `${failed.length} 张没有上传成功：${failed.slice(0, 2).join("、")}${failed.length > 2 ? " 等" : ""}。` : "";
+  const wait = failed.length ? 3500 : 350;
+  if (pendingIds.length) {
+    status.textContent = `${failedNote}${pendingIds.length > 1 ? `${pendingIds.length} 张照片` : "照片"}已暂存，正在前往地图添加足迹…`;
+    setTimeout(() => {
+      location.href = `places.html?pending=${pendingIds.map(encodeURIComponent).join(",")}&address=${encodeURIComponent(placeAddress)}`;
+    }, wait);
+    return;
+  }
+  status.textContent = `${failedNote}${saved > 1 ? `${saved} 张照片` : "照片"}已保存到现有地址，正在刷新照片墙…`;
+  setTimeout(() => location.reload(), wait);
 });
 
 buildGallery();

@@ -46,7 +46,7 @@ Worker 不只依赖 Access 拦截：每个请求都会校验 Access 附带的 `C
 - `POST /api/photos?address=<地址>&filename=<文件名>`：请求体是照片原始字节，最大 25MB，支持 JPG / PNG / WEBP / GIF / AVIF。
   - 地址已经在地图上（上海、香港、深圳、苏州，或之前确认过的地点）→ 直接显示，返回 `needsLocation: false`。
   - 新地址 → 照片先以 `pending` 状态保存，返回 `needsLocation: true` 和 `pendingId`，前端跳转到地图选位置。
-- `POST /api/photos/confirm`：`{"pendingId": "...", "lat": 30.1, "lng": 120.2}`，新增地图足迹并让照片显示出来。
+- `POST /api/photos/confirm`：`{"pendingId": "...", "lat": 30.1, "lng": 120.2}`，新增地图足迹并让照片显示出来。一次上传多张照片到同一个新地址时，改为传 `"pendingIds": ["...", "..."]`（最多 20 张），同一地址的这些照片会一起显示。
 - `DELETE /api/photos?id=<id>`：软删除上传的照片（R2 文件保留）。恢复：
   `UPDATE photos SET status = 'visible' WHERE id = '<id>';`
 - `DELETE /api/photos?path=assets/...`：仓库里的照片无法由 Worker 删除，改为从照片墙隐藏。恢复：
