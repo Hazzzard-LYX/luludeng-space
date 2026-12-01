@@ -20,7 +20,9 @@
   const searchResults = document.getElementById("city-results");
 
   const params = new URLSearchParams(location.search);
-  const pendingId = params.get("pending");
+  // ?pending= holds one photo id, or several comma-separated ids when photos were uploaded together for one address.
+  const pendingIds = (params.get("pending") || "").split(",").map(id => id.trim()).filter(Boolean);
+  const pendingId = pendingIds[0] || null;
   const pendingAddress = params.get("address");
 
   // "阿坝藏族羌族自治州" → "阿坝" for labels and pin names; the full name stays searchable in `f`.
@@ -621,6 +623,10 @@
   if (pendingId) {
     document.getElementById("pending-guide").hidden = false;
     document.getElementById("pending-address").textContent = pendingAddress || "新的地点";
+    if (pendingIds.length > 1) {
+      document.getElementById("pending-hint").textContent = `请搜索城市或在地图上点击位置。确认图钉后，这 ${pendingIds.length} 张照片会一起出现在照片墙上。`;
+      confirmButton.textContent = `确认足迹并保存 ${pendingIds.length} 张照片 →`;
+    }
     document.querySelector(".map-actions").hidden = true;
     stage.classList.add("adding");
     if (!autoPlacePending()) {
@@ -638,7 +644,7 @@
         response = await window.LULU_API.request("/api/photos/confirm", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pendingId, lat: pendingPoint.lat, lng: pendingPoint.lng })
+          body: JSON.stringify({ pendingId, pendingIds, lat: pendingPoint.lat, lng: pendingPoint.lng })
         });
         result = await window.LULU_API.readJson(response);
       } catch {
@@ -646,7 +652,7 @@
       }
       if (!response || !response.ok) {
         confirmButton.disabled = false;
-        confirmButton.textContent = "确认足迹并保存照片 →";
+        confirmButton.textContent = pendingIds.length > 1 ? `确认足迹并保存 ${pendingIds.length} 张照片 →` : "确认足迹并保存照片 →";
         alert(result.error || "保存失败");
         return;
       }
