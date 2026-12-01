@@ -1,13 +1,9 @@
 const wall = document.getElementById("photo-loop");
+const wallSide = wall.closest(".wall-side");
 const total = document.getElementById("stream-total");
 const api = window.LULU_API;
 let photoServiceOnline = false;
-
-wall.addEventListener("pointerover", event => { if (event.target.closest("figure")) wall.classList.add("photo-hovered"); });
-wall.addEventListener("pointerout", event => {
-  const figure = event.target.closest("figure");
-  if (figure && !figure.contains(event.relatedTarget)) wall.classList.remove("photo-hovered");
-});
+let galleryPhotos = [];
 
 function seed(text) {
   let value = 2166136261;
@@ -15,12 +11,17 @@ function seed(text) {
   return Math.abs(value);
 }
 
+const captionOf = photo => photo.name.replace(/[（_]/g, " ").replace(/[）]/g, "");
+
+// The wall no longer rolls by itself: it is a normal scrolling area (wheel, trackpad, finger), and clicking a photo
+// opens it large in the viewer below.
 async function buildGallery() {
   const { online, photos } = await api.loadPhotos();
   photoServiceOnline = online;
   setUploadAvailability();
 
   const ordered = [...photos].sort((a, b) => seed(a.src) - seed(b.src));
+  galleryPhotos = ordered;
   const columnCount = matchMedia("(max-width:760px)").matches ? 3 : 5;
   const columns = Array.from({ length: columnCount }, (_, index) => {
     const column = document.createElement("section"), track = document.createElement("div"), set = document.createElement("div");
@@ -31,7 +32,7 @@ async function buildGallery() {
     track.appendChild(set);
     column.appendChild(track);
     wall.appendChild(column);
-    return { track, set, images: [] };
+    return { set };
   });
   total.textContent = String(ordered.length).padStart(2, "0");
 
@@ -43,10 +44,20 @@ async function buildGallery() {
     figure.style.setProperty("--width", `${88 + random % 15}%`);
     figure.style.setProperty("--gap", `${7 + random % 13}px`);
     figure.style.setProperty("--side", `${random % 2 ? "auto 0 0 auto" : "auto auto 0 0"}`);
+    figure.tabIndex = 0;
+    figure.setAttribute("role", "button");
+    figure.setAttribute("aria-label", `放大查看：${captionOf(photo)}`);
+    figure.addEventListener("click", () => openViewer(index));
+    figure.addEventListener("keydown", event => {
+      if (event.target === figure && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        openViewer(index);
+      }
+    });
     img.src = photo.src;
     img.alt = photo.name;
     img.loading = "eager";
-    caption.textContent = photo.name.replace(/[（_]/g, " ").replace(/[）]/g, "");
+    caption.textContent = captionOf(photo);
     number.textContent = String(index + 1).padStart(2, "0");
     remove.type = "button";
     remove.className = "delete-photo";
@@ -55,29 +66,9 @@ async function buildGallery() {
     remove.addEventListener("click", event => deletePhoto(event, photo));
     figure.append(img, caption, number, remove);
     target.set.appendChild(figure);
-    target.images.push(img);
   });
 
-  const loaded = columns.flatMap(({ images }) => images.map(img => new Promise(resolve => {
-    if (img.complete) resolve();
-    else {
-      img.addEventListener("load", resolve, { once: true });
-      img.addEventListener("error", resolve, { once: true });
-    }
-  })));
-  await Promise.all(loaded);
-
-  columns.forEach(({ track, set }, index) => {
-    const copy = set.cloneNode(true);
-    copy.setAttribute("aria-hidden", "true");
-    copy.querySelectorAll(".delete-photo").forEach(button => button.remove());
-    track.appendChild(copy);
-    const distance = set.getBoundingClientRect().height, seconds = Math.max(38, Math.round(distance / (24 + index * 2)));
-    track.style.setProperty("--column-duration", `${seconds}s`);
-    track.style.setProperty("--column-delay", `${-(seconds * (index + 1) / (columnCount + 1))}s`);
-    track.classList.add("rolling");
-  });
-  updateCounter(ordered.length);
+  updateCounter();
 }
 
 async function deletePhoto(event, photo) {
@@ -95,15 +86,82 @@ async function deletePhoto(event, photo) {
   }
 }
 
-function updateCounter(count) {
-  const started = performance.now();
-  function tick(now) {
-    const current = Math.floor(((now - started) / 2600) % Math.max(1, count)) + 1;
-    document.getElementById("stream-current").textContent = String(current).padStart(2, "0");
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
+// The corner counter follows how far down the wall has been scrolled (01 at the top, the last number at the bottom).
+function updateCounter() {
+  const count = galleryPhotos.length;
+  const room = wallSide.scrollHeight - wallSide.clientHeight;
+  const progress = room > 0 ? wallSide.scrollTop / room : 0;
+  const current = count ? Math.round(progress * (count - 1)) + 1 : 0;
+  document.getElementById("stream-current").textContent = String(current).padStart(2, "0");
 }
+wallSide.addEventListener("scroll", updateCounter, { passive: true });
+window.addEventListener("resize", updateCounter);
+
+/* ---------- photo viewer ---------- */
+// Click a photo to see it large. ‹ › buttons, arrow keys or a sideways swipe go to the previous / next photo (wrapping
+// around); ×, Esc or clicking outside the photo closes it.
+const viewer = document.getElementById("photo-viewer");
+const viewerImage = document.getElementById("viewer-image");
+const viewerCaption = document.getElementById("viewer-caption");
+const viewerIndex = document.getElementById("viewer-index");
+const viewerStage = viewer.querySelector(".viewer-stage");
+let viewerAt = -1;
+let viewerReturnFocus = null;
+
+function showInViewer(index) {
+  const count = galleryPhotos.length;
+  if (!count) return;
+  viewerAt = (index + count) % count;
+  const photo = galleryPhotos[viewerAt];
+  viewerImage.src = photo.src;
+  viewerImage.alt = photo.name;
+  viewerCaption.textContent = captionOf(photo);
+  viewerIndex.textContent = `${String(viewerAt + 1).padStart(2, "0")} / ${String(count).padStart(2, "0")}`;
+  // Warm up the neighbours so the arrows feel instant.
+  [viewerAt - 1, viewerAt + 1].forEach(near => { new Image().src = galleryPhotos[(near + count) % count].src; });
+}
+
+function openViewer(index) {
+  viewerReturnFocus = document.activeElement;
+  showInViewer(index);
+  viewer.hidden = false;
+  document.body.classList.add("viewer-open");
+  document.getElementById("viewer-close").focus();
+}
+
+function closeViewer() {
+  if (viewer.hidden) return;
+  viewer.hidden = true;
+  document.body.classList.remove("viewer-open");
+  viewerImage.removeAttribute("src");
+  viewerAt = -1;
+  if (viewerReturnFocus && document.contains(viewerReturnFocus)) viewerReturnFocus.focus({ preventScroll: true });
+}
+
+document.getElementById("viewer-close").addEventListener("click", closeViewer);
+document.getElementById("viewer-prev").addEventListener("click", () => showInViewer(viewerAt - 1));
+document.getElementById("viewer-next").addEventListener("click", () => showInViewer(viewerAt + 1));
+viewer.addEventListener("click", event => {
+  if (event.target === viewer || event.target === viewerStage) closeViewer();
+});
+document.addEventListener("keydown", event => {
+  if (viewer.hidden) return;
+  if (event.key === "Escape") { event.preventDefault(); closeViewer(); }
+  else if (event.key === "ArrowLeft") { event.preventDefault(); showInViewer(viewerAt - 1); }
+  else if (event.key === "ArrowRight") { event.preventDefault(); showInViewer(viewerAt + 1); }
+});
+
+let swipeStart = null;
+viewer.addEventListener("touchstart", event => {
+  if (event.touches.length !== 1) { swipeStart = null; return; }
+  swipeStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+}, { passive: true });
+viewer.addEventListener("touchend", event => {
+  if (!swipeStart) return;
+  const dx = event.changedTouches[0].clientX - swipeStart.x, dy = event.changedTouches[0].clientY - swipeStart.y;
+  swipeStart = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) showInViewer(viewerAt + (dx < 0 ? 1 : -1));
+}, { passive: true });
 
 const form = document.getElementById("upload-form"), fileInput = document.getElementById("photo-file"), addressInput = document.getElementById("photo-address"),
   fileLabel = document.getElementById("file-label"), status = document.getElementById("upload-status");
