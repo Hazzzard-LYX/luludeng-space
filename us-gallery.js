@@ -280,6 +280,32 @@ function uploadPhoto(file, address, onProgress) {
 
 const PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif", "avif"];
 const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+// Phone originals are often 3-6 MB at 4000+ px, far more than the wall or the full-screen viewer can show, and they
+// upload slowly. Shrink to at most 2048 px on the long side as a JPEG (quality .88) in the browser first.
+const PHOTO_MAX_SIDE = 2048;
+const PHOTO_QUALITY = 0.88;
+
+async function shrinkPhoto(file) {
+  if (file.type === "image/gif" || /\.gif$/i.test(file.name)) return file; // keep animations
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const width = Math.round(bitmap.width * scale), height = Math.round(bitmap.height * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff"; // transparent PNG areas would otherwise turn black in a JPEG
+    context.fillRect(0, 0, width, height);
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", PHOTO_QUALITY));
+    if (!blob || blob.size >= file.size) return file; // already small enough: keep the original
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "photo"}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file; // the browser can't read it here; send the original and let the server check it
+  }
+}
 
 function photoProblem(file) {
   const extension = file.name.split(".").pop()?.toLowerCase();
@@ -307,9 +333,11 @@ form.addEventListener("submit", async event => {
   let saved = 0, placeAddress = address;
   for (const [index, file] of files.entries()) {
     const which = files.length > 1 ? `第 ${index + 1} / ${files.length} 张` : "照片";
-    status.textContent = `正在上传${which}… 0%`;
+    status.textContent = `正在压缩${which}…`;
     try {
-      const result = await uploadPhoto(file, address, percent => { status.textContent = `正在上传${which}… ${percent}%`; });
+      const prepared = await shrinkPhoto(file);
+      status.textContent = `正在上传${which}… 0%`;
+      const result = await uploadPhoto(prepared, address, percent => { status.textContent = `正在上传${which}… ${percent}%`; });
       saved += 1;
       placeAddress = result.address || placeAddress;
       if (result.needsLocation && result.pendingId) pendingIds.push(result.pendingId);
