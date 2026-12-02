@@ -174,6 +174,16 @@
     return strip;
   }
 
+  // Photos waiting to be sent with the next note of that day.
+  function choosePhotos(day, files) {
+    if (busy) { alert("上一条还在保存，请稍等再加图片。"); return; }
+    const all = [...(pending[day] || []), ...files.map(file => ({ file, url: URL.createObjectURL(file) }))];
+    if (all.length > MAX_PHOTOS) alert(`每条备忘最多 ${MAX_PHOTOS} 张图片，多出来的没有加上。`);
+    all.slice(MAX_PHOTOS).forEach(item => URL.revokeObjectURL(item.url));
+    pending[day] = all.slice(0, MAX_PHOTOS);
+    render();
+  }
+
   async function addToNote(note, files) {
     if (busy) return;
     const room = MAX_PHOTOS - note.photos.length;
@@ -232,18 +242,20 @@
     const input = el("input");
     input.type = "text";
     input.maxLength = 200;
-    input.placeholder = me ? "加一条备忘…" : "没有认出你是谁，只能查看";
+    input.placeholder = me ? "加一条备忘，可粘贴图片…" : "没有认出你是谁，只能查看";
     input.disabled = !me;
     input.value = drafts[day] || "";
     input.setAttribute("aria-label", `${date.getUTCMonth() + 1}月${date.getUTCDate()}日的新备忘`);
     input.addEventListener("input", () => { drafts[day] = input.value; });
     const chosen = pending[day] || [];
-    const pick = photoPicker("note-pick", "选择图片", "图片", files => {
-      const all = [...(pending[day] || []), ...files.map(file => ({ file, url: URL.createObjectURL(file) }))];
-      if (all.length > MAX_PHOTOS) alert(`每条备忘最多 ${MAX_PHOTOS} 张图片，多出来的没有加上。`);
-      all.slice(MAX_PHOTOS).forEach(item => URL.revokeObjectURL(item.url));
-      pending[day] = all.slice(0, MAX_PHOTOS);
-      render();
+    const pick = photoPicker("note-pick", "选择图片", "图片", files => choosePhotos(day, files));
+    // Paste a screenshot or a copied picture right into the text field. Clipboards that also carry text
+    // (copied from Word or a table, say) paste the text as usual.
+    input.addEventListener("paste", event => {
+      const files = [...(event.clipboardData?.files || [])].filter(isImage);
+      if (!files.length || event.clipboardData.getData("text/plain")) return;
+      event.preventDefault();
+      choosePhotos(day, files);
     });
     pick.querySelector("input").disabled = !me;
     pick.classList.toggle("disabled", !me);
