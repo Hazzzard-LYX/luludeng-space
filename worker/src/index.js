@@ -19,6 +19,8 @@ const FEEDBACK_CHECK_PATH = "/api/feedback/check";
 const PACKING_PATH = "/api/packing";
 const PACKING_UPDATE_PATH = "/api/packing/update";
 const TRIP_NOTES_PATH = "/api/trip-notes";
+const TRIP_NOTE_PHOTOS_PATH = "/api/trip-notes/photos";
+const TRIP_NOTE_FILE_PREFIX = "/api/trip-notes/file/";
 const SESSION_PATH = "/api/session";
 const LOGIN_PATH = "/api/login";
 const ACCESS_CERTS_TTL_MS = 60 * 60 * 1000;
@@ -1343,17 +1345,40 @@ async function deletePacking(request, env, url) {
 const TRIP_DAYS = { georgia: ["2026-12-08", "2026-12-21"] };
 const MAX_TRIP_NOTE_LENGTH = 200;
 const MAX_TRIP_NOTES_PER_DAY = 30;
+const MAX_TRIP_NOTE_PHOTOS = 9;
+const MAX_TRIP_NOTE_PHOTO_BYTES = 15 * 1024 * 1024;
+
+function tripNoteFileUrl(url, objectKey) {
+  return `${url.origin}${TRIP_NOTE_FILE_PREFIX}${objectKey.split("/").map(encodeURIComponent).join("/")}`;
+}
 
 async function listTripNotes(request, env, url, user) {
   const trip = cleanString(url.searchParams.get("trip"));
   const range = TRIP_DAYS[trip];
   if (!range) return json(request, env, { error: "没有这个旅行" }, 404);
-  const { results } = await env.DB.prepare(`
-    SELECT id, day, text, created_by, created_at
-    FROM trip_notes WHERE trip = ?1 AND visible = 1
-    ORDER BY day ASC, created_at ASC, id ASC
-  `).bind(trip).all();
-  return json(request, env, { me: personOf(env, user), from: range[0], to: range[1], notes: results || [] });
+  const [notes, photos] = await Promise.all([
+    env.DB.prepare(`
+      SELECT id, day, text, created_by, created_at
+      FROM trip_notes WHERE trip = ?1 AND visible = 1
+      ORDER BY day ASC, created_at ASC, id ASC
+    `).bind(trip).all(),
+    env.DB.prepare(`
+      SELECT p.id, p.note_id, p.object_key FROM trip_note_photos p
+      JOIN trip_notes n ON n.id = p.note_id AND n.trip = ?1 AND n.visible = 1
+      WHERE p.visible = 1 ORDER BY p.created_at ASC, p.id ASC
+    `).bind(trip).all()
+  ]);
+  const byNote = new Map();
+  for (const photo of photos.results || []) {
+    if (!byNote.has(photo.note_id)) byNote.set(photo.note_id, []);
+    byNote.get(photo.note_id).push({ id: photo.id, src: tripNoteFileUrl(url, photo.object_key) });
+  }
+  return json(request, env, {
+    me: personOf(env, user),
+    from: range[0],
+    to: range[1],
+    notes: (notes.results || []).map(note => ({ ...note, photos: byNote.get(note.id) || [] }))
+  });
 }
 
 async function createTripNote(request, env, user) {
@@ -1399,6 +1424,82 @@ async function deleteTripNote(request, env, url, user) {
   if (!me || note.created_by !== me) return json(request, env, { error: "只能删除自己写的备忘" }, 403);
   await env.DB.prepare("UPDATE trip_notes SET visible = 0 WHERE id = ?1").bind(id).run();
   return json(request, env, { ok: true });
+}
+
+// POST ?note=ID&filename=... with the image as the body. Only the note's author can add or remove photos.
+async function uploadTripNotePhoto(request, env, url, user) {
+  const noteId = cleanString(url.searchParams.get("note"));
+  const filename = cleanString(url.searchParams.get("filename"));
+  const extension = filename.includes(".") ? filename.split(".").pop().toLowerCase() : "";
+  const contentType = Object.hasOwn(PHOTO_TYPES, extension) ? PHOTO_TYPES[extension] : "";
+  const size = Number(request.headers.get("Content-Length") || 0);
+  if (!noteId || noteId.length > 128) return json(request, env, { error: "缺少有效的备忘 id" }, 400);
+  if (!contentType) return json(request, env, { error: "暂不支持这种格式，请选择 JPG、PNG、WEBP、GIF 或 AVIF。" }, 415);
+  if (!size || !request.body) return json(request, env, { error: "没有收到图片内容" }, 411);
+  if (size > MAX_TRIP_NOTE_PHOTO_BYTES) return json(request, env, { error: "图片不能超过 15MB。" }, 413);
+
+  const me = personOf(env, user);
+  const note = await env.DB.prepare(`
+    SELECT created_by, (SELECT COUNT(*) FROM trip_note_photos WHERE note_id = ?1 AND visible = 1) AS photo_count
+    FROM trip_notes WHERE id = ?1 AND visible = 1
+  `).bind(noteId).first();
+  if (!note) return json(request, env, { error: "没有找到这条备忘" }, 404);
+  if (!me || note.created_by !== me) return json(request, env, { error: "只能给自己写的备忘加图片" }, 403);
+  if (note.photo_count >= MAX_TRIP_NOTE_PHOTOS) {
+    return json(request, env, { error: `每条备忘最多 ${MAX_TRIP_NOTE_PHOTOS} 张图片` }, 409);
+  }
+
+  const id = crypto.randomUUID();
+  const objectKey = `trip-notes/${id}.${extension === "jpeg" ? "jpg" : extension}`;
+  await env.PHOTOS.put(objectKey, request.body, {
+    httpMetadata: { contentType, cacheControl: "private, max-age=31536000, immutable" },
+    customMetadata: { note: noteId }
+  });
+  await env.DB.prepare(`
+    INSERT INTO trip_note_photos (id, note_id, object_key, content_type, size, created_at, visible)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)
+  `).bind(id, noteId, objectKey, contentType, size, new Date().toISOString()).run();
+  return json(request, env, { ok: true, photo: { id, src: tripNoteFileUrl(url, objectKey) } }, 201);
+}
+
+async function deleteTripNotePhoto(request, env, url, user) {
+  const id = cleanString(url.searchParams.get("id"));
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的图片 id" }, 400);
+  const me = personOf(env, user);
+  const photo = await env.DB.prepare(`
+    SELECT n.created_by FROM trip_note_photos p
+    JOIN trip_notes n ON n.id = p.note_id AND n.visible = 1
+    WHERE p.id = ?1 AND p.visible = 1
+  `).bind(id).first();
+  if (!photo) return json(request, env, { error: "没有找到这张图片" }, 404);
+  if (!me || photo.created_by !== me) return json(request, env, { error: "只能删除自己备忘里的图片" }, 403);
+  await env.DB.prepare("UPDATE trip_note_photos SET visible = 0 WHERE id = ?1").bind(id).run();
+  return json(request, env, { ok: true });
+}
+
+async function serveTripNoteFile(request, env, url) {
+  let objectKey;
+  try {
+    objectKey = decodeURIComponent(url.pathname.slice(TRIP_NOTE_FILE_PREFIX.length));
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  if (!objectKey.startsWith("trip-notes/") || objectKey.includes("..")) return new Response("Not found", { status: 404 });
+  const row = await env.DB.prepare(`
+    SELECT p.id FROM trip_note_photos p JOIN trip_notes n ON n.id = p.note_id AND n.visible = 1
+    WHERE p.object_key = ?1 AND p.visible = 1
+  `).bind(objectKey).first();
+  if (!row) return new Response("Not found", { status: 404 });
+
+  const object = await env.PHOTOS.get(objectKey, { onlyIf: request.headers, range: request.headers });
+  if (!object) return new Response("Not found", { status: 404 });
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("ETag", object.httpEtag);
+  headers.set("Cache-Control", "private, max-age=31536000, immutable");
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (!("body" in object) || !object.body) return new Response(null, { status: 304, headers });
+  return new Response(object.body, { headers });
 }
 
 /* ---------- router ---------- */
@@ -1531,6 +1632,17 @@ async function route(request, env, url, user, ctx) {
 
   if (pathname === PACKING_UPDATE_PATH) {
     if (method === "POST") return updatePacking(request, env, user);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === TRIP_NOTE_PHOTOS_PATH) {
+    if (method === "POST") return uploadTripNotePhoto(request, env, url, user);
+    if (method === "DELETE") return deleteTripNotePhoto(request, env, url, user);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname.startsWith(TRIP_NOTE_FILE_PREFIX)) {
+    if (method === "GET" || method === "HEAD") return serveTripNoteFile(request, env, url);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 

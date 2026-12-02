@@ -125,7 +125,7 @@ html{scroll-behavior:smooth}
 .note-remove:hover{color:var(--wine)}
 @media(hover:none){.note-remove{opacity:1}}
 .note-form{display:flex;gap:6px}
-.note-form input{flex:1;min-width:0;height:36px;border:1px solid #8e2a322e;background:#fffdf9;padding:0 10px;font:inherit;font-size:13px;color:var(--ink);border-radius:0;outline:0}
+.note-form input[type=text]{flex:1;min-width:0;height:36px;border:1px solid #8e2a322e;background:#fffdf9;padding:0 10px;font:inherit;font-size:13px;color:var(--ink);border-radius:0;outline:0}
 .note-form input:focus{border-color:var(--wine);box-shadow:0 0 0 3px #8e2a321a}
 .note-form button{height:36px;padding:0 14px;border:0;background:var(--wine);color:#fffaf3;font:inherit;font-size:12px;cursor:pointer}
 .note-form button:disabled{opacity:.5;cursor:default}
@@ -134,3 +134,26 @@ html{scroll-behavior:smooth}
   .notes-days{grid-template-columns:1fr}
   .georgia-jump{margin:-4px 0 14px}
 }
+
+/* photos in 行程备忘 */
+.note-body{flex:1;min-width:0}
+.note-photos,.note-previews{display:flex;flex-wrap:wrap;gap:6px}
+.note-photos{margin:5px 0 3px}
+.note-photos button{width:72px;height:72px;padding:0;border:0;background:var(--wine-pale);cursor:zoom-in}
+.note-photos img,.note-previews img{display:block;width:100%;height:100%;object-fit:cover}
+.note-previews{margin-bottom:8px}
+.note-previews span{position:relative;width:54px;height:54px}
+.note-previews button{position:absolute;top:2px;right:2px;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:#3b2a27cc;color:#fff;font-size:13px;line-height:20px;cursor:pointer}
+.note-pick,.note-add-photo{position:relative;flex:none;cursor:pointer;color:var(--wine)}
+.note-pick{display:grid;place-items:center;height:36px;padding:0 12px;border:1px solid #8e2a3238;background:#fffdf9;font-size:12px}
+.note-pick.disabled{opacity:.5;cursor:default}
+.note-add-photo{font-size:11px;line-height:22px}
+.note-pick:hover,.note-add-photo:hover{background:var(--wine-pale)}
+.note-pick input,.note-add-photo input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.note-pick:focus-within,.note-add-photo:focus-within{outline:2px solid var(--wine);outline-offset:1px}
+.note-viewer{max-width:94vw;max-height:94vh;max-height:94dvh;padding:0;border:0;background:#2a1a18;overflow:hidden}
+.note-viewer::backdrop{background:#1a100ecc}
+.note-viewer img{display:block;max-width:94vw;max-height:calc(94vh - 52px);max-height:calc(94dvh - 52px);margin:0 auto;object-fit:contain}
+.note-viewer-bar{display:flex;justify-content:flex-end;gap:8px;padding:9px 12px}
+.note-viewer-bar button{height:34px;padding:0 16px;border:1px solid #fffaf355;background:none;color:#fffaf3;font:inherit;font-size:13px;cursor:pointer}
+.note-viewer-bar button:hover{background:#fffaf322}
