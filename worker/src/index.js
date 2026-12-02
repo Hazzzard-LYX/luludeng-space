@@ -1,6 +1,7 @@
 const MESSAGES_PATH = "/api/messages";
 const PHOTOS_PATH = "/api/photos";
 const PHOTO_CONFIRM_PATH = "/api/photos/confirm";
+const PHOTO_RENAME_PATH = "/api/photos/rename";
 const PHOTO_FILE_PREFIX = "/api/photos/file/";
 const PLACES_PATH = "/api/places";
 const WISHES_PATH = "/api/wishes";
@@ -415,20 +416,58 @@ async function isKnownPlace(env, place) {
 }
 
 async function listPhotos(request, env, url) {
-  const [photos, hidden] = await Promise.all([
+  const [photos, hidden, names] = await Promise.all([
     env.DB.prepare(`
       SELECT id, object_key, name, place, created_at
       FROM photos
       WHERE status = 'visible'
       ORDER BY created_at ASC, id ASC
     `).all(),
-    env.DB.prepare("SELECT src FROM hidden_static_photos").all()
+    env.DB.prepare("SELECT src FROM hidden_static_photos").all(),
+    env.DB.prepare("SELECT src, name FROM static_photo_names").all()
   ]);
 
   return json(request, env, {
     photos: (photos.results || []).map(row => publicPhoto(url, row)),
-    hidden: (hidden.results || []).map(row => row.src)
+    hidden: (hidden.results || []).map(row => row.src),
+    names: Object.fromEntries((names.results || []).map(row => [row.src, row.name]))
   });
+}
+
+// POST { id, name } renames an uploaded photo; POST { path, name } renames a photo committed under
+// assets/ (its file stays as it is, the new name is kept in static_photo_names).
+async function renamePhoto(request, env) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (error) {
+    return jsonBodyError(request, env, error);
+  }
+  const id = cleanString(body.id);
+  const path = cleanString(body.path);
+  const name = cleanString(body.name);
+  if (!name || name.length > MAX_PHOTO_NAME_LENGTH) {
+    return json(request, env, { error: `照片名字需要 1-${MAX_PHOTO_NAME_LENGTH} 个字` }, 400);
+  }
+
+  if (id) {
+    if (id.length > 128) return json(request, env, { error: "照片 id 无效" }, 400);
+    const result = await env.DB.prepare(
+      "UPDATE photos SET name = ?2 WHERE id = ?1 AND status != 'deleted'"
+    ).bind(id, name).run();
+    if (!result.meta?.changes) return json(request, env, { error: "没有找到这张照片" }, 404);
+    return json(request, env, { ok: true, name });
+  }
+
+  if (path && path.length <= 512 && path.startsWith("assets/") && !path.includes("..")) {
+    await env.DB.prepare(`
+      INSERT INTO static_photo_names (src, name, updated_at) VALUES (?1, ?2, ?3)
+      ON CONFLICT(src) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at
+    `).bind(path, name, new Date().toISOString()).run();
+    return json(request, env, { ok: true, name });
+  }
+
+  return json(request, env, { error: "缺少有效的照片 id 或路径" }, 400);
 }
 
 async function uploadPhoto(request, env, url) {
@@ -1390,6 +1429,11 @@ async function route(request, env, url, user, ctx) {
     if (method === "GET") return listPhotos(request, env, url);
     if (method === "POST") return uploadPhoto(request, env, url);
     if (method === "DELETE") return deletePhoto(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === PHOTO_RENAME_PATH) {
+    if (method === "POST") return renamePhoto(request, env);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 

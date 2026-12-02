@@ -63,9 +63,13 @@
       if (!response.ok) throw new Error(String(response.status));
       const data = await response.json();
       const hidden = new Set(Array.isArray(data.hidden) ? data.hidden : []);
+      const names = data.names || {}; // photos under assets/ that were renamed on the site
       const uploaded = (Array.isArray(data.photos) ? data.photos : [])
         .map(photo => ({ ...photo, uploaded: true }));
-      return { online: true, photos: [...staticPhotos.filter(photo => !hidden.has(photo.src)), ...uploaded] };
+      const kept = staticPhotos
+        .filter(photo => !hidden.has(photo.src))
+        .map(photo => (Object.hasOwn(names, photo.src) ? { ...photo, name: names[photo.src] } : photo));
+      return { online: true, photos: [...kept, ...uploaded] };
     } catch {
       return { online: false, photos: staticPhotos };
     }
