@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest?v=2"><meta name="theme-color" content="#526b48"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="噜噔"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png?v=2"><link rel="icon" type="image/png" sizes="32x32" href="assets/app/favicon-32.png?v=2"><title>书架｜LuLu & DengDeng</title><link rel="stylesheet" href="pages.css?v=20261203a"><link rel="stylesheet" href="shelf.css?v=20261203a"><script src="auth.js"></script></head>
+<body class="page shelf-page"><header class="page-head"><a class="back" href="index.html">← 返回首页</a><a class="matcha-logo" href="index.html">噜噜 <b>&amp;</b> 噔噔</a><a href="us.html" class="next-link">照片墙 →</a></header>
+<main class="shelf-main">
+  <section class="shelf-hero">
+    <span class="shelf-kicker">07 / SHELF</span>
+    <h1>我们的书架</h1>
+    <p>一起看过的电影，一起玩过的游戏，还有下次想一起看、一起玩的。</p>
+    <nav class="shelf-jump" aria-label="页面内跳转"><a href="#shelf-movie">🎬 一起看的电影</a><a href="#shelf-game">🎮 一起玩的游戏</a></nav>
+  </section>
+  <section class="shelf-section" id="shelf-movie" data-kind="movie" aria-labelledby="shelf-movie-title"></section>
+  <section class="shelf-section" id="shelf-game" data-kind="game" aria-labelledby="shelf-game-title"></section>
+</main>
+
+<dialog id="shelf-dialog" class="shelf-dialog" aria-labelledby="shelf-form-title">
+  <form id="shelf-form" class="shelf-form" novalidate>
+    <button class="shelf-dialog-close" type="button" data-close aria-label="关闭">×</button>
+    <small id="shelf-form-kicker">MOVIE</small>
+    <h2 id="shelf-form-title">加一部电影</h2>
+    <div class="shelf-form-body">
+      <div class="shelf-cover-field">
+        <div class="shelf-cover-preview" id="shelf-cover-preview"></div>
+        <label class="shelf-cover-pick">选择封面<input id="shelf-cover-input" type="file" accept="image/*"></label>
+        <button type="button" class="shelf-link" id="shelf-cover-remove" hidden>去掉封面</button>
+        <p class="shelf-hint">也可以把图片粘贴或拖进这个窗口</p>
+      </div>
+      <div class="shelf-fields">
+        <label>名字<input id="shelf-title" type="text" maxlength="60" required></label>
+        <div class="shelf-status" role="radiogroup" aria-label="状态"><button type="button" data-status="done"></button><button type="button" data-status="want"></button></div>
+        <label class="shelf-done-only">哪天<input id="shelf-date" type="date"></label>
+        <div class="shelf-done-only shelf-rating-field"><span>喜欢程度</span><div class="shelf-hearts" id="shelf-hearts" role="radiogroup" aria-label="喜欢程度"></div></div>
+        <label>感想 <span>（选填）</span><textarea id="shelf-note" maxlength="300" rows="3"></textarea></label>
+      </div>
+    </div>
+    <p id="shelf-status-text" class="shelf-status-text" role="status" aria-live="polite"></p>
+    <div class="shelf-form-actions"><button type="button" class="shelf-delete" id="shelf-delete" hidden>从书架拿下</button><button type="submit" class="shelf-save" id="shelf-save">放上书架</button></div>
+  </form>
+</dialog>
+
+<script src="api.js?v=20261202a"></script><script src="shelf.js?v=20261203a"></script></body></html>

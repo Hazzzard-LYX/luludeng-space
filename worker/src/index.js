@@ -19,6 +19,10 @@ const FEEDBACK_CHECK_PATH = "/api/feedback/check";
 const PACKING_PATH = "/api/packing";
 const PACKING_UPDATE_PATH = "/api/packing/update";
 const TRIP_NOTES_PATH = "/api/trip-notes";
+const SHELF_PATH = "/api/shelf";
+const SHELF_UPDATE_PATH = "/api/shelf/update";
+const SHELF_COVER_PATH = "/api/shelf/cover";
+const SHELF_FILE_PREFIX = "/api/shelf/file/";
 const TRIP_NOTE_PHOTOS_PATH = "/api/trip-notes/photos";
 const TRIP_NOTE_FILE_PREFIX = "/api/trip-notes/file/";
 const SESSION_PATH = "/api/session";
@@ -1505,6 +1509,148 @@ async function serveTripNoteFile(request, env, url) {
   return new Response(object.body, { headers });
 }
 
+/* ---------- shelf ---------- */
+
+// 书架: movies we watched and games we played together (plus ones we want to). Either person can add,
+// edit or remove an entry; an entry can have one cover picture, stored in R2 under shelf/.
+const SHELF_KINDS = new Set(["movie", "game"]);
+const SHELF_STATUSES = new Set(["done", "want"]);
+const MAX_SHELF_TITLE_LENGTH = 60;
+const MAX_SHELF_NOTE_LENGTH = 300;
+const MAX_SHELF_COVER_BYTES = 10 * 1024 * 1024;
+
+function shelfFileUrl(url, objectKey) {
+  return `${url.origin}${SHELF_FILE_PREFIX}${objectKey.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+// Validates the editable fields. Returns { item } or { error }.
+function readShelfFields(body) {
+  const title = cleanString(body.title);
+  const status = cleanString(body.status) || "done";
+  const note = cleanString(body.note);
+  const doneOn = cleanString(body.done_on);
+  const rating = body.rating == null || body.rating === "" ? null : Number(body.rating);
+  if (!title || title.length > MAX_SHELF_TITLE_LENGTH) return { error: `名字需要 1-${MAX_SHELF_TITLE_LENGTH} 个字` };
+  if (!SHELF_STATUSES.has(status)) return { error: "状态无效" };
+  if (note.length > MAX_SHELF_NOTE_LENGTH) return { error: `感想最多 ${MAX_SHELF_NOTE_LENGTH} 个字` };
+  if (doneOn && !/^\d{4}-\d{2}-\d{2}$/.test(doneOn)) return { error: "日期格式无效" };
+  if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return { error: "喜欢程度需要 1-5 颗心" };
+  return { item: { title, status, note, done_on: status === "done" ? doneOn || null : null, rating: status === "done" ? rating : null } };
+}
+
+async function listShelf(request, env, url, user) {
+  const { results } = await env.DB.prepare(`
+    SELECT id, kind, title, status, done_on, rating, note, cover_key, created_by, created_at
+    FROM shelf_items WHERE visible = 1
+    ORDER BY created_at DESC, id DESC
+  `).all();
+  return json(request, env, {
+    me: personOf(env, user),
+    items: (results || []).map(({ cover_key: coverKey, ...item }) => ({ ...item, cover: coverKey ? shelfFileUrl(url, coverKey) : null }))
+  });
+}
+
+async function createShelfItem(request, env, user) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (bodyError) {
+    return jsonBodyError(request, env, bodyError);
+  }
+  const kind = cleanString(body.kind);
+  if (!SHELF_KINDS.has(kind)) return json(request, env, { error: "要放在电影还是游戏？" }, 400);
+  const { item, error } = readShelfFields(body);
+  if (error) return json(request, env, { error }, 400);
+  const created = { id: crypto.randomUUID(), kind, ...item, created_by: personOf(env, user) || null, created_at: new Date().toISOString() };
+  await env.DB.prepare(`
+    INSERT INTO shelf_items (id, kind, title, status, done_on, rating, note, created_by, created_at, visible)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1)
+  `).bind(created.id, kind, item.title, item.status, item.done_on, item.rating, item.note, created.created_by, created.created_at).run();
+  return json(request, env, { ok: true, item: { ...created, cover: null } }, 201);
+}
+
+async function updateShelfItem(request, env) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (bodyError) {
+    return jsonBodyError(request, env, bodyError);
+  }
+  const id = cleanString(body.id);
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的 id" }, 400);
+  const { item, error } = readShelfFields(body);
+  if (error) return json(request, env, { error }, 400);
+  const result = await env.DB.prepare(`
+    UPDATE shelf_items SET title = ?2, status = ?3, done_on = ?4, rating = ?5, note = ?6
+    WHERE id = ?1 AND visible = 1
+  `).bind(id, item.title, item.status, item.done_on, item.rating, item.note).run();
+  if (!result.meta?.changes) return json(request, env, { error: "没有找到这一项" }, 404);
+  return json(request, env, { ok: true });
+}
+
+async function deleteShelfItem(request, env, url) {
+  const id = cleanString(url.searchParams.get("id"));
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的 id" }, 400);
+  const result = await env.DB.prepare("UPDATE shelf_items SET visible = 0 WHERE id = ?1 AND visible = 1").bind(id).run();
+  if (!result.meta?.changes) return json(request, env, { error: "没有找到这一项" }, 404);
+  return json(request, env, { ok: true });
+}
+
+// POST ?id=...&filename=... with the picture as the body sets (or replaces) the cover;
+// DELETE ?id=... removes it.
+async function uploadShelfCover(request, env, url) {
+  const id = cleanString(url.searchParams.get("id"));
+  const filename = cleanString(url.searchParams.get("filename"));
+  const extension = filename.includes(".") ? filename.split(".").pop().toLowerCase() : "";
+  const contentType = Object.hasOwn(PHOTO_TYPES, extension) ? PHOTO_TYPES[extension] : "";
+  const size = Number(request.headers.get("Content-Length") || 0);
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的 id" }, 400);
+  if (!contentType) return json(request, env, { error: "暂不支持这种格式，请选择 JPG、PNG、WEBP、GIF 或 AVIF。" }, 415);
+  if (!size || !request.body) return json(request, env, { error: "没有收到图片内容" }, 411);
+  if (size > MAX_SHELF_COVER_BYTES) return json(request, env, { error: "封面不能超过 10MB。" }, 413);
+  const row = await env.DB.prepare("SELECT id FROM shelf_items WHERE id = ?1 AND visible = 1").bind(id).first();
+  if (!row) return json(request, env, { error: "没有找到这一项" }, 404);
+
+  const objectKey = `shelf/${crypto.randomUUID()}.${extension === "jpeg" ? "jpg" : extension}`;
+  await env.PHOTOS.put(objectKey, request.body, {
+    httpMetadata: { contentType, cacheControl: "private, max-age=31536000, immutable" },
+    customMetadata: { item: id }
+  });
+  await env.DB.prepare("UPDATE shelf_items SET cover_key = ?2 WHERE id = ?1 AND visible = 1").bind(id, objectKey).run();
+  return json(request, env, { ok: true, cover: shelfFileUrl(url, objectKey) }, 201);
+}
+
+async function deleteShelfCover(request, env, url) {
+  const id = cleanString(url.searchParams.get("id"));
+  if (!id || id.length > 128) return json(request, env, { error: "缺少有效的 id" }, 400);
+  const result = await env.DB.prepare("UPDATE shelf_items SET cover_key = NULL WHERE id = ?1 AND visible = 1").bind(id).run();
+  if (!result.meta?.changes) return json(request, env, { error: "没有找到这一项" }, 404);
+  return json(request, env, { ok: true });
+}
+
+// Only the current cover of an entry that is still on the shelf is served.
+async function serveShelfFile(request, env, url) {
+  let objectKey;
+  try {
+    objectKey = decodeURIComponent(url.pathname.slice(SHELF_FILE_PREFIX.length));
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  if (!objectKey.startsWith("shelf/") || objectKey.includes("..")) return new Response("Not found", { status: 404 });
+  const row = await env.DB.prepare("SELECT id FROM shelf_items WHERE cover_key = ?1 AND visible = 1").bind(objectKey).first();
+  if (!row) return new Response("Not found", { status: 404 });
+
+  const object = await env.PHOTOS.get(objectKey, { onlyIf: request.headers, range: request.headers });
+  if (!object) return new Response("Not found", { status: 404 });
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("ETag", object.httpEtag);
+  headers.set("Cache-Control", "private, max-age=31536000, immutable");
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (!("body" in object) || !object.body) return new Response(null, { status: 304, headers });
+  return new Response(object.body, { headers });
+}
+
 /* ---------- router ---------- */
 
 async function route(request, env, url, user, ctx) {
@@ -1646,6 +1792,29 @@ async function route(request, env, url, user, ctx) {
 
   if (pathname.startsWith(TRIP_NOTE_FILE_PREFIX)) {
     if (method === "GET" || method === "HEAD") return serveTripNoteFile(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === SHELF_PATH) {
+    if (method === "GET") return listShelf(request, env, url, user);
+    if (method === "POST") return createShelfItem(request, env, user);
+    if (method === "DELETE") return deleteShelfItem(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === SHELF_UPDATE_PATH) {
+    if (method === "POST") return updateShelfItem(request, env);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === SHELF_COVER_PATH) {
+    if (method === "POST") return uploadShelfCover(request, env, url);
+    if (method === "DELETE") return deleteShelfCover(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname.startsWith(SHELF_FILE_PREFIX)) {
+    if (method === "GET" || method === "HEAD") return serveShelfFile(request, env, url);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 
