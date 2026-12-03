@@ -323,37 +323,27 @@
 .photo-names label{display:flex;align-items:center;gap:9px;margin-bottom:6px}
 .photo-names img{flex:none;width:34px;height:34px;object-fit:cover}
 .photo-names input{min-width:0}
-/* Home cards: three across — 照片墙, 书架, 地图册 — each tilted a little; the 美食地图 badge sits on
-   地图册's top-right corner. Phones keep one card per row with the badge as its own row after them. */
+/* Home: 照片墙 and 地图册 stay the two bottom cards. 书架 is a smaller card, tilted, sitting between
+   愿望单 and 照片墙 and overlapping 照片墙's top edge a little; the round 美食地图 badge hangs off
+   地图册's top-right corner. Phones keep one card per row (照片墙, 书架, 地图册), then the 美食地图 row. */
 @media(min-width:761px){
-.matcha-home .home-doors{position:relative;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(16px,2.6vw,44px);padding-left:0;justify-content:stretch}
-.matcha-home .home-door,.matcha-home .home-door:hover{transform-origin:center bottom}
-.matcha-home .us-door{transform:rotate(-1.6deg)}
-.matcha-home .us-door:hover{transform:rotate(0) translateY(-5px)}
-.matcha-home .shelf-door{transform:rotate(.7deg) translateY(-6px)}
-.matcha-home .shelf-door:hover{transform:rotate(0) translateY(-11px)}
-.matcha-home .places-door{transform:rotate(1.8deg)}
-.matcha-home .places-door:hover{transform:rotate(0) translateY(-5px)}
-.matcha-home .home-door{grid-template-columns:40% 1fr auto;gap:16px;padding:14px 16px 14px 14px}
-.matcha-home .home-door h2{white-space:nowrap;font-size:clamp(26px,2.5vw,37px)}
-.matcha-home .home-door p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{position:absolute;top:auto;bottom:calc(100% - 46px);right:-20px;left:auto;width:112px;height:112px}
+.matcha-home .home-doors{position:relative}
+.matcha-home .shelf-door{position:absolute;z-index:3;left:7%;bottom:calc(100% - 16px);width:clamp(250px,22vw,330px);height:clamp(96px,14vh,128px);min-height:0;grid-template-columns:42% 1fr auto;gap:12px;padding:9px 12px 9px 9px;transform:rotate(-4.5deg);transform-origin:left bottom;box-shadow:0 14px 30px #4a3a2a2e}
+.matcha-home .shelf-door:hover,.matcha-home .shelf-door:focus-visible{transform:rotate(-1deg) translateY(-4px)}
+.matcha-home .shelf-door .door-photo{height:100%;min-height:0}
+.matcha-home .shelf-door h2{font-size:clamp(24px,2.1vw,30px);margin-top:3px;white-space:nowrap}
+.matcha-home .shelf-door p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{position:absolute;top:auto;left:auto;bottom:calc(100% - 52px);right:-58px;width:112px;height:112px}
 .matcha-home .home-food-stamp{transform:rotate(-10deg)}
 .matcha-home .home-food-stamp:hover,.matcha-home .home-food-stamp:focus-visible{transform:rotate(0) scale(1.06)}
 }
 @media(min-width:761px) and (max-width:1060px){
-.matcha-home .home-doors{column-gap:14px;padding-left:0}
-.matcha-home .home-door{grid-template-columns:1fr;grid-template-rows:auto auto;gap:8px;padding:10px;align-content:start}
-.matcha-home .home-door .door-photo{height:13vh;min-height:0}
-.matcha-home .home-door .door-photo img{height:100%}
-.matcha-home .home-door>b{display:none}
-.matcha-home .home-door h2{font-size:24px}
-.matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{width:92px;height:92px;right:-12px;bottom:calc(100% - 34px)}
+.matcha-home .shelf-door{left:3%;width:210px;height:92px}
+.matcha-home .shelf-door p{display:none}
+.matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{width:94px;height:94px;right:-30px;bottom:calc(100% - 38px)}
 .matcha-home .home-food-stamp b{font-size:18px}
 }
-@media(min-width:761px) and (max-height:800px){.matcha-home .us-door,.matcha-home .places-door{height:30vh}.matcha-home .shelf-door{height:30vh}}
 @media(max-width:760px){.matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{grid-row:auto;margin:0}}
-
 /* 书架 card picture: a little walnut shelf of book spines */
 .home-door .shelf-art{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:0 10% 12%;background:linear-gradient(180deg,#f3e7d6,#ead9c2);overflow:hidden}
 .home-door .shelf-art span{position:absolute;left:0;right:0;bottom:0;height:12%;background:linear-gradient(180deg,#b98a5c 0 18%,#8a5a36 18% 78%,#5e3b22 78%)}
