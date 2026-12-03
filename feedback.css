@@ -72,3 +72,13 @@
   .feedback-panel{padding:8px;width:100vw}
   .feedback-card{padding:20px 16px 14px}
 }
+/* who finished an item (完成者) */
+.feedback-doer{display:inline-block;margin-top:6px;padding:3px 10px;border:0;border-radius:11px;font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.feedback-doer.by-lulu{background:#e1ead6;color:#44593c}
+.feedback-doer.by-dengdeng{background:#f6e0dc;color:#9a4a44}
+.feedback-doer.unknown{background:#eeeae2;color:#8a8478;font-weight:400}
+.feedback-doer:hover{filter:brightness(.96)}
+.feedback-doer-pick{display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:11px;color:#728963}
+.feedback-doer-pick button{padding:3px 10px;border:1px solid #9bb08c80;border-radius:11px;background:#fff;color:#56704c;font:inherit;font-size:11px;cursor:pointer}
+.feedback-doer-pick button.active{background:#56704c;border-color:#56704c;color:#fff}
+.feedback-done-form{flex-wrap:wrap}

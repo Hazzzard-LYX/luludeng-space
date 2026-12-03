@@ -1082,7 +1082,7 @@ async function serveFoodFile(request, env, url) {
 // 需求反馈: either person can file a bug report or feature request, either person can mark it
 // done (with a short summary of what was done, done_note — migration 0010) or delete it. Deletes are soft and require a reason, kept in the same row so both people
 // can see who removed what and why (there's no separate "undo" for this, unlike map pins).
-async function listFeedback(request, env) {
+async function listFeedback(request, env, user) {
   const [items, deletedLog] = await Promise.all([
     env.DB.prepare(`
       SELECT id, type, content, created_by, created_at, done, done_at, done_by, done_note
@@ -1098,6 +1098,7 @@ async function listFeedback(request, env) {
     `).all()
   ]);
   return json(request, env, {
+    me: personOf(env, user),
     items: (items.results || []).map(row => ({ ...row, done: row.done === 1 })),
     deletedLog: deletedLog.results || []
   });
@@ -1157,11 +1158,13 @@ async function checkFeedback(request, env, user) {
   if (done && (!note || note.length > MAX_FEEDBACK_DONE_NOTE_LENGTH)) {
     return json(request, env, { error: `标记完成需要写一句做了什么，最多 ${MAX_FEEDBACK_DONE_NOTE_LENGTH} 个字` }, 400);
   }
+  // Who finished it: 噜噜 or 噔噔 as chosen in the form, otherwise whoever is marking it.
+  const doneBy = Object.hasOwn(PEOPLE, body.done_by) ? body.done_by : personOf(env, user) || null;
   const result = await env.DB.prepare(`
     UPDATE feedback_items
     SET done = ?2, done_at = ?3, done_by = ?4, done_note = ?5
     WHERE id = ?1 AND visible = 1
-  `).bind(id, done ? 1 : 0, done ? new Date().toISOString() : null, done ? personOf(env, user) || null : null, done ? note : null).run();
+  `).bind(id, done ? 1 : 0, done ? new Date().toISOString() : null, done ? doneBy : null, done ? note : null).run();
 
   if (!result.meta?.changes) {
     return json(request, env, { error: "没有找到这条反馈" }, 404);
@@ -1612,7 +1615,7 @@ async function route(request, env, url, user, ctx) {
   }
 
   if (pathname === FEEDBACK_PATH) {
-    if (method === "GET") return listFeedback(request, env);
+    if (method === "GET") return listFeedback(request, env, user);
     if (method === "POST") return createFeedback(request, env, user);
     if (method === "DELETE") return deleteFeedback(request, env, url, user);
     return json(request, env, { error: "Method not allowed" }, 405);

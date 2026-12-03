@@ -21,6 +21,8 @@
   const PERSON_NAMES = { lulu: "噜噜", dengdeng: "噔噔" };
   const TYPE_LABELS = { bug: "Bug", feature: "功能建议", other: "其他" };
 
+  let me = null; // who is looking (lulu / dengdeng), from the API
+
   function personName(key) {
     return PERSON_NAMES[key] || "";
   }
@@ -62,9 +64,10 @@
     row.append(element("span", "feedback-type-tag", TYPE_LABELS[item.type] || item.type));
     row.append(element("p", "feedback-text", item.content));
 
-    const metaParts = [personName(item.created_by) || "匿名", formatTime(item.created_at)];
-    if (item.done) metaParts.push(`${personName(item.done_by) || ""} 完成于 ${formatTime(item.done_at)}`);
+    const metaParts = [`${personName(item.created_by) || "匿名"}提的`, formatTime(item.created_at)];
+    if (item.done) metaParts.push(`完成于 ${formatTime(item.done_at)}`);
     row.append(element("div", "feedback-meta", metaParts.filter(Boolean).join(" · ")));
+    if (item.done) row.append(doerBadge(item));
     if (item.done && item.done_note) {
       const note = element("p", "feedback-done-note");
       note.append(element("b", "", "完成总结"), document.createTextNode(item.done_note));
@@ -80,7 +83,9 @@
     row.append(actions);
 
     // Marking done asks what was actually done; deleting asks why. Only one of the two forms is open at a time.
-    const doneForm = inlineForm("feedback-done-form", "做了什么（必填）", MAX_DONE_NOTE_LENGTH, "确认完成", note => toggleDone(item.id, true, note));
+    const doneForm = inlineForm("feedback-done-form", "做了什么（必填）", MAX_DONE_NOTE_LENGTH, "确认完成", note => toggleDone(item.id, true, note, doer.value()));
+    const doer = doerPicker();
+    doneForm.form.prepend(doer.node);
     const deleteForm = inlineForm("feedback-delete-form", "删除理由（必填）", MAX_REASON_LENGTH, "确认删除", reason => deleteFeedback(item.id, reason));
     row.append(doneForm.form, deleteForm.form);
 
@@ -98,6 +103,41 @@
     });
 
     return row;
+  }
+
+  // 完成者: a badge on finished items. Tapping it switches between 噜噜 and 噔噔 (the summary stays).
+  function doerBadge(item) {
+    const who = PERSON_NAMES[item.done_by] ? item.done_by : "";
+    const badge = element("button", `feedback-doer ${who ? `by-${who}` : "unknown"}`, who ? `✓ ${personName(who)}完成` : "✓ 完成者未记录");
+    badge.type = "button";
+    const next = who === "lulu" ? "dengdeng" : "lulu";
+    badge.title = `点一下改成${personName(next)}完成`;
+    badge.setAttribute("aria-label", `${who ? `${personName(who)}完成的` : "还没记录是谁完成的"}，点击改成${personName(next)}`);
+    badge.addEventListener("click", () => toggleDone(item.id, true, item.done_note || "已完成", next));
+    return badge;
+  }
+
+  // Choice of who finished it, shown in the "标记完成" form; starts on whoever is looking.
+  function doerPicker() {
+    const node = element("div", "feedback-doer-pick");
+    node.setAttribute("role", "radiogroup");
+    node.setAttribute("aria-label", "完成者");
+    node.append(element("span", "", "完成者"));
+    let value = me || "lulu";
+    const buttons = Object.keys(PERSON_NAMES).map(key => {
+      const button = element("button", "", PERSON_NAMES[key]);
+      button.type = "button";
+      button.setAttribute("role", "radio");
+      button.addEventListener("click", () => { value = key; paint(); });
+      node.append(button);
+      return [key, button];
+    });
+    const paint = () => buttons.forEach(([key, button]) => {
+      button.classList.toggle("active", key === value);
+      button.setAttribute("aria-checked", String(key === value));
+    });
+    paint();
+    return { node, value: () => value };
   }
 
   function inlineForm(className, placeholder, maxLength, submitLabel, onSubmit) {
@@ -176,6 +216,7 @@
       const response = await window.LULU_API.request(feedbackApiUrl, { cache: "no-store" });
       if (!response.ok) throw new Error();
       const result = await response.json();
+      me = result.me || null;
       render(Array.isArray(result.items) ? result.items : [], Array.isArray(result.deletedLog) ? result.deletedLog : []);
     } catch {
       feedbackList.innerHTML = "";
@@ -183,12 +224,12 @@
     }
   }
 
-  async function toggleDone(id, done, note) {
+  async function toggleDone(id, done, note, doneBy) {
     try {
       const response = await window.LULU_API.request(feedbackCheckApiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(done ? { id, done, note } : { id, done })
+        body: JSON.stringify(done ? { id, done, note, done_by: doneBy } : { id, done })
       });
       const result = await window.LULU_API.readJson(response);
       if (!response.ok) throw new Error(result.error || "操作失败");
