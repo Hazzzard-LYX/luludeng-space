@@ -1513,6 +1513,9 @@ async function serveTripNoteFile(request, env, url) {
 
 // 书架: movies we watched and games we played together (plus ones we want to). Either person can add,
 // edit or remove an entry; an entry can have one cover picture, stored in R2 under shelf/.
+// Each person gives their own score, 0.1-5.0 in steps of 0.1 (score_lulu / score_dengdeng, migration
+// 0017); a request only ever sets the score of the person sending it (my_score). The older shared
+// whole-heart `rating` column is no longer written.
 const SHELF_KINDS = new Set(["movie", "game"]);
 const SHELF_STATUSES = new Set(["done", "want"]);
 const MAX_SHELF_TITLE_LENGTH = 60;
@@ -1529,18 +1532,27 @@ function readShelfFields(body) {
   const status = cleanString(body.status) || "done";
   const note = cleanString(body.note);
   const doneOn = cleanString(body.done_on);
-  const rating = body.rating == null || body.rating === "" ? null : Number(body.rating);
   if (!title || title.length > MAX_SHELF_TITLE_LENGTH) return { error: `名字需要 1-${MAX_SHELF_TITLE_LENGTH} 个字` };
   if (!SHELF_STATUSES.has(status)) return { error: "状态无效" };
   if (note.length > MAX_SHELF_NOTE_LENGTH) return { error: `感想最多 ${MAX_SHELF_NOTE_LENGTH} 个字` };
   if (doneOn && !/^\d{4}-\d{2}-\d{2}$/.test(doneOn)) return { error: "日期格式无效" };
-  if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return { error: "喜欢程度需要 1-5 颗心" };
-  return { item: { title, status, note, done_on: status === "done" ? doneOn || null : null, rating: status === "done" ? rating : null } };
+  // my_score: the sender's own score; absent = leave it as it is, null = clear it.
+  const hasScore = Object.hasOwn(body, "my_score");
+  const score = body.my_score == null || body.my_score === "" ? null : Number(body.my_score);
+  if (hasScore && score !== null && !(Number.isFinite(score) && Math.abs(score * 10 - Math.round(score * 10)) < 1e-6 && score >= 0.1 && score <= 5)) {
+    return { error: "评分需要 0.1-5.0 分，最多一位小数" };
+  }
+  return {
+    item: { title, status, note, done_on: status === "done" ? doneOn || null : null },
+    score: hasScore ? { value: score === null ? null : Math.round(score * 10) / 10 } : null
+  };
 }
+
+const SHELF_SCORE_COLUMNS = { lulu: "score_lulu", dengdeng: "score_dengdeng" };
 
 async function listShelf(request, env, url, user) {
   const { results } = await env.DB.prepare(`
-    SELECT id, kind, title, status, done_on, rating, note, cover_key, created_by, created_at
+    SELECT id, kind, title, status, done_on, score_lulu, score_dengdeng, note, cover_key, created_by, created_at
     FROM shelf_items WHERE visible = 1
     ORDER BY created_at DESC, id DESC
   `).all();
@@ -1559,17 +1571,20 @@ async function createShelfItem(request, env, user) {
   }
   const kind = cleanString(body.kind);
   if (!SHELF_KINDS.has(kind)) return json(request, env, { error: "要放在电影还是游戏？" }, 400);
-  const { item, error } = readShelfFields(body);
+  const { item, score, error } = readShelfFields(body);
   if (error) return json(request, env, { error }, 400);
-  const created = { id: crypto.randomUUID(), kind, ...item, created_by: personOf(env, user) || null, created_at: new Date().toISOString() };
+  const me = personOf(env, user);
+  const scores = { score_lulu: null, score_dengdeng: null };
+  if (score && me) scores[SHELF_SCORE_COLUMNS[me]] = score.value;
+  const created = { id: crypto.randomUUID(), kind, ...item, ...scores, created_by: me || null, created_at: new Date().toISOString() };
   await env.DB.prepare(`
-    INSERT INTO shelf_items (id, kind, title, status, done_on, rating, note, created_by, created_at, visible)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1)
-  `).bind(created.id, kind, item.title, item.status, item.done_on, item.rating, item.note, created.created_by, created.created_at).run();
+    INSERT INTO shelf_items (id, kind, title, status, done_on, score_lulu, score_dengdeng, note, created_by, created_at, visible)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 1)
+  `).bind(created.id, kind, item.title, item.status, item.done_on, scores.score_lulu, scores.score_dengdeng, item.note, created.created_by, created.created_at).run();
   return json(request, env, { ok: true, item: { ...created, cover: null } }, 201);
 }
 
-async function updateShelfItem(request, env) {
+async function updateShelfItem(request, env, user) {
   let body;
   try {
     body = await readJsonBody(request);
@@ -1578,12 +1593,17 @@ async function updateShelfItem(request, env) {
   }
   const id = cleanString(body.id);
   if (!id || id.length > 128) return json(request, env, { error: "缺少有效的 id" }, 400);
-  const { item, error } = readShelfFields(body);
+  const { item, score, error } = readShelfFields(body);
   if (error) return json(request, env, { error }, 400);
-  const result = await env.DB.prepare(`
-    UPDATE shelf_items SET title = ?2, status = ?3, done_on = ?4, rating = ?5, note = ?6
+  const me = personOf(env, user);
+  if (score && !me) return json(request, env, { error: "没有认出你是噜噜还是噔噔，不能打分" }, 403);
+  const statements = [env.DB.prepare(`
+    UPDATE shelf_items SET title = ?2, status = ?3, done_on = ?4, note = ?5
     WHERE id = ?1 AND visible = 1
-  `).bind(id, item.title, item.status, item.done_on, item.rating, item.note).run();
+  `).bind(id, item.title, item.status, item.done_on, item.note)];
+  // Only the sender's own score column, chosen from a fixed list.
+  if (score) statements.push(env.DB.prepare(`UPDATE shelf_items SET ${SHELF_SCORE_COLUMNS[me]} = ?2 WHERE id = ?1 AND visible = 1`).bind(id, score.value));
+  const [result] = await env.DB.batch(statements);
   if (!result.meta?.changes) return json(request, env, { error: "没有找到这一项" }, 404);
   return json(request, env, { ok: true });
 }
@@ -1803,7 +1823,7 @@ async function route(request, env, url, user, ctx) {
   }
 
   if (pathname === SHELF_UPDATE_PATH) {
-    if (method === "POST") return updateShelfItem(request, env);
+    if (method === "POST") return updateShelfItem(request, env, user);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 

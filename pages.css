@@ -323,36 +323,52 @@
 .photo-names label{display:flex;align-items:center;gap:9px;margin-bottom:6px}
 .photo-names img{flex:none;width:34px;height:34px;object-fit:cover}
 .photo-names input{min-width:0}
-/* Home: 照片墙 and 地图册 stay the two bottom cards. 书架 is a smaller card, tilted, sitting between
-   愿望单 and 照片墙 and overlapping 照片墙's top edge a little; the round 美食地图 badge hangs off
-   地图册's top-right corner. Phones keep one card per row (照片墙, 书架, 地图册), then the 美食地图 row. */
+/* Home: 照片墙 and 地图册 are the two bottom cards; the round 美食地图 badge hangs off 地图册's top-right corner.
+   Phones list 愿望单, 留言板, 书架, then the cards and the 美食地图 row. */
 @media(min-width:761px){
 .matcha-home .home-doors{position:relative}
-.matcha-home .shelf-door{position:absolute;z-index:3;left:7%;bottom:calc(100% - 16px);width:clamp(250px,22vw,330px);height:clamp(96px,14vh,128px);min-height:0;grid-template-columns:42% 1fr auto;gap:12px;padding:9px 12px 9px 9px;transform:rotate(-4.5deg);transform-origin:left bottom;box-shadow:0 14px 30px #4a3a2a2e}
-.matcha-home .shelf-door:hover,.matcha-home .shelf-door:focus-visible{transform:rotate(-1deg) translateY(-4px)}
-.matcha-home .shelf-door .door-photo{height:100%;min-height:0}
-.matcha-home .shelf-door h2{font-size:clamp(24px,2.1vw,30px);margin-top:3px;white-space:nowrap}
-.matcha-home .shelf-door p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{position:absolute;top:auto;left:auto;bottom:calc(100% - 52px);right:-58px;width:112px;height:112px}
 .matcha-home .home-food-stamp{transform:rotate(-10deg)}
 .matcha-home .home-food-stamp:hover,.matcha-home .home-food-stamp:focus-visible{transform:rotate(0) scale(1.06)}
 }
 @media(min-width:761px) and (max-width:1060px){
-.matcha-home .shelf-door{left:3%;width:210px;height:92px}
-.matcha-home .shelf-door p{display:none}
 .matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{width:94px;height:94px;right:-30px;bottom:calc(100% - 38px)}
 .matcha-home .home-food-stamp b{font-size:18px}
 }
 @media(max-width:760px){.matcha-home .home-food-stamp,.matcha-home .home-food-stamp:hover{grid-row:auto;margin:0}}
 /* 书架 card picture: a little walnut shelf of book spines */
-.home-door .shelf-art{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:0 10% 12%;background:linear-gradient(180deg,#f3e7d6,#ead9c2);overflow:hidden}
-.home-door .shelf-art span{position:absolute;left:0;right:0;bottom:0;height:12%;background:linear-gradient(180deg,#b98a5c 0 18%,#8a5a36 18% 78%,#5e3b22 78%)}
-.home-door .shelf-art i{display:block;width:12%;border-radius:2px 2px 0 0;box-shadow:inset -3px 0 0 #0000001f,inset 0 6px 0 #ffffff26;transition:transform .3s}
-.home-door .shelf-art i:nth-child(1){height:64%;background:#8e3b46}
-.home-door .shelf-art i:nth-child(2){height:74%;background:#526b48}
-.home-door .shelf-art i:nth-child(3){height:58%;background:#d2a24c}
-.home-door .shelf-art i:nth-child(4){height:70%;background:#4a6a8a}
-.home-door .shelf-art i:nth-child(5){height:52%;background:#c27a5a;transform:rotate(-12deg);transform-origin:bottom left;margin-left:6px}
-.home-door .shelf-art i:nth-child(6){height:66%;background:#6b4a7a;margin-left:-4px}
-.home-door .shelf-art i:nth-child(7){height:60%;background:#7a9a8a}
-.home-door:hover .shelf-art i:nth-child(2){transform:translateY(-8%)}
+.shelf-art{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:0 10% 12%;background:linear-gradient(180deg,#f3e7d6,#ead9c2);overflow:hidden}
+.shelf-art span{position:absolute;left:0;right:0;bottom:0;height:12%;background:linear-gradient(180deg,#b98a5c 0 18%,#8a5a36 18% 78%,#5e3b22 78%)}
+.shelf-art i{display:block;width:12%;border-radius:2px 2px 0 0;box-shadow:inset -3px 0 0 #0000001f,inset 0 6px 0 #ffffff26;transition:transform .3s}
+.shelf-art i:nth-child(1){height:64%;background:#8e3b46}
+.shelf-art i:nth-child(2){height:74%;background:#526b48}
+.shelf-art i:nth-child(3){height:58%;background:#d2a24c}
+.shelf-art i:nth-child(4){height:70%;background:#4a6a8a}
+.shelf-art i:nth-child(5){height:52%;background:#c27a5a;transform:rotate(-12deg);transform-origin:bottom left;margin-left:6px}
+.shelf-art i:nth-child(6){height:66%;background:#6b4a7a;margin-left:-4px}
+.shelf-art i:nth-child(7){height:60%;background:#7a9a8a}
+.home-shelf-note:hover .shelf-art i:nth-child(2){transform:translateY(-8%)}
+/* home: 书架 is a note like 愿望单 and 留言板, in the gap between 愿望单 and 照片墙 (home-shelf.js
+   measures the gap, centres the note in it and drops lines when it is tight, so it never covers 照片墙) */
+.matcha-home .home-shelf-note{left:calc(5vw + 1.5vw);transform:rotate(2.2deg);background:linear-gradient(180deg,#fbf6ec,#f6efe2)}
+.matcha-home .home-shelf-note:hover,.matcha-home .home-shelf-note:focus-visible{transform:rotate(0) translateY(-4px)}
+.home-shelf-note .wish-note-pin{background:#a3774f}
+.home-shelf-note small{color:#a88a6a}
+.home-shelf-note h2{color:#5e3b22}
+.home-shelf-note h2 b{color:#a88a6a}
+.home-shelf-note ul{border-top-color:#8a5a3633}
+.home-shelf-note li{border-bottom-color:#8a5a3640}
+.home-wish-note.home-shelf-note li i{width:auto;height:auto;border:0;background:none;box-shadow:none;font-style:normal;font-size:15px;line-height:1}
+.home-shelf-note li em b{color:#5e3b22}
+.home-shelf-note .shelf-art{position:absolute;top:18px;right:62px;width:78px;height:44px;padding:0 6px 5px;background:none}
+.home-shelf-note .shelf-art span{height:5px}
+.home-shelf-note.compact .home-note-latest,.home-shelf-note.tiny .home-note-latest,.home-shelf-note.tiny ul{display:none}
+.home-shelf-note.compact,.home-shelf-note.tiny{padding-top:20px;padding-bottom:14px}
+.home-shelf-note.compact h2,.home-shelf-note.tiny h2{margin:4px 0 8px}
+.home-shelf-note.compact li{padding:7px 0}
+.home-shelf-note.tiny .shelf-art{top:12px}
+@media(min-width:761px) and (max-width:1060px){.matcha-home .home-shelf-note{left:calc(5vw + 1vw)}.home-shelf-note .shelf-art{right:48px;width:62px;height:36px}}
+@media(max-width:760px){.matcha-home .home-shelf-note,.matcha-home .home-shelf-note:hover{grid-row:5;left:auto;transform:none}.matcha-shell>.home-doors{grid-row:6}.home-shelf-note .shelf-art{right:56px}}
+/* make room for 书架 under 愿望单: 愿望单 starts just below the header, the bottom cards stay at the bottom */
+@media(min-width:761px){.matcha-home .home-wish-note:not(.home-shelf-note){top:76px}}
+@media(min-width:761px) and (max-height:960px){.home-wish-note:not(.home-shelf-note) .home-note-latest{display:none}.home-wish-note:not(.home-shelf-note){padding-bottom:12px}.home-shelf-note.compact li{padding:5px 0}.home-shelf-note.compact h2{margin:2px 0 6px}}

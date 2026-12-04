@@ -189,6 +189,8 @@ CREATE TABLE IF NOT EXISTS shelf_items (
   status TEXT NOT NULL DEFAULT 'done' CHECK (status IN ('done', 'want')),
   done_on TEXT,
   rating INTEGER CHECK (rating IS NULL OR rating BETWEEN 1 AND 5),
+  score_lulu REAL CHECK (score_lulu IS NULL OR (score_lulu BETWEEN 0.1 AND 5 AND abs(score_lulu * 10 - round(score_lulu * 10)) < 0.000001)),
+  score_dengdeng REAL CHECK (score_dengdeng IS NULL OR (score_dengdeng BETWEEN 0.1 AND 5 AND abs(score_dengdeng * 10 - round(score_dengdeng * 10)) < 0.000001)),
   note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 300),
   cover_key TEXT,
   created_by TEXT,

@@ -15,7 +15,7 @@
   const dateInput = document.getElementById("shelf-date");
   const noteInput = document.getElementById("shelf-note");
   const statusBox = form.querySelector(".shelf-status");
-  const heartsBox = document.getElementById("shelf-hearts");
+  const scoresBox = document.getElementById("shelf-scores");
   const coverPreview = document.getElementById("shelf-cover-preview");
   const coverInput = document.getElementById("shelf-cover-input");
   const coverRemove = document.getElementById("shelf-cover-remove");
@@ -24,9 +24,10 @@
   const deleteButton = document.getElementById("shelf-delete");
 
   let items = [];
+  let me = null; // lulu / dengdeng: whose score this browser may set
   let loaded = false;
   const filters = { movie: "all", game: "all" };
-  // The open form: { kind, item (null when adding), status, rating, coverFile, coverUrl, dropCover }
+  // The open form: { kind, item (null when adding), status, myScore, scorePicker, coverFile, coverUrl, dropCover }
   let editing = null;
 
   function el(tag, className, text) {
@@ -55,6 +56,130 @@
     return Math.abs(value);
   }
 
+  /* ---------- scores ---------- */
+  // Each of us scores 0.1-5.0. Stars show the nearest half star (x.3-x.7 → x.5, 4.8 rounds up to 5);
+  // the exact score is written next to them.
+
+  const starsFor = score => Math.round(score * 2) / 2;
+  const formatScore = score => Number(score).toFixed(1);
+
+  function fillStars(fills, score) {
+    const shown = score ? starsFor(score) : 0;
+    fills.forEach((fill, index) => { fill.style.width = `${Math.max(0, Math.min(1, shown - index)) * 100}%`; });
+  }
+
+  function starRow(score, className = "shelf-stars") {
+    const row = el("span", className);
+    const fills = [];
+    for (let index = 0; index < 5; index += 1) {
+      const star = el("span", "shelf-star");
+      const fill = el("span", "shelf-star-fill");
+      fills.push(fill);
+      star.append(fill);
+      row.append(star);
+    }
+    fillStars(fills, score);
+    return row;
+  }
+
+  // Tap or drag along the stars: a star's left half gives x.5, its right half a whole star.
+  // Then fine-tune with the chips (4.5 → 4.3 … 4.7). Tapping the current value clears it.
+  function scorePicker(initial, onChange) {
+    let value = initial || 0;
+    const node = el("div", "shelf-picker");
+    const track = el("span", "shelf-picker-track");
+    const fills = [];
+    for (let index = 0; index < 5; index += 1) {
+      const star = el("span", "shelf-star");
+      const fill = el("span", "shelf-star-fill");
+      fills.push(fill);
+      star.append(fill);
+      [index + 0.5, index + 1].forEach((step, half) => {
+        const button = el("button", half ? "right" : "left");
+        button.type = "button";
+        button.setAttribute("aria-label", `${step} 颗星`);
+        button.addEventListener("click", () => set(value === step ? 0 : step));
+        star.append(button);
+      });
+      track.append(star);
+    }
+    const label = el("b", "shelf-picker-value");
+    const chips = el("div", "shelf-chips");
+    node.append(track, label, chips);
+
+    function paint(shown) {
+      fillStars(fills, shown);
+      label.textContent = shown ? formatScore(shown) : "未打分";
+      label.classList.toggle("empty", !shown);
+    }
+    function renderChips() {
+      chips.replaceChildren();
+      if (!value) return;
+      const base = starsFor(value);
+      for (let step = -2; step <= 2; step += 1) {
+        const option = Math.round((base + step / 10) * 10) / 10;
+        if (option < 0.1 || option > 5) continue;
+        const chip = el("button", option === value ? "active" : "", formatScore(option));
+        chip.type = "button";
+        chip.setAttribute("aria-pressed", String(option === value));
+        chip.addEventListener("click", () => set(option));
+        chips.append(chip);
+      }
+    }
+    function set(next) {
+      value = next ? Math.round(next * 10) / 10 : 0;
+      paint(value);
+      renderChips();
+      onChange(value);
+    }
+    const at = clientX => {
+      const stars = [...track.children];
+      for (let index = 0; index < stars.length; index += 1) {
+        const box = stars[index].getBoundingClientRect();
+        if (clientX < box.left + box.width / 2) return index + 0.5;
+        if (clientX <= box.right + 2) return index + 1;
+      }
+      return 5;
+    };
+    let drag = null;
+    track.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      track.setPointerCapture(event.pointerId);
+      drag = { start: at(event.clientX), moved: false };
+      paint(drag.start);
+    });
+    track.addEventListener("pointermove", event => {
+      const step = at(event.clientX);
+      if (drag && step !== drag.start) drag.moved = true;
+      if (drag || event.pointerType === "mouse") paint(step);
+    });
+    track.addEventListener("pointerup", event => {
+      if (!drag) return;
+      const step = at(event.clientX);
+      set(!drag.moved && step === value ? 0 : step);
+      drag = null;
+    });
+    track.addEventListener("pointercancel", () => { drag = null; paint(value); });
+    track.addEventListener("pointerleave", () => { if (!drag) paint(value); });
+    paint(value);
+    renderChips();
+    return node;
+  }
+
+  // The two score lines on a card: 噜 4.3 · 噔 4.8.
+  function scoreLine(item) {
+    return Object.keys(NAMES)
+      .filter(person => item[`score_${person}`])
+      .map(person => `${NAMES[person].slice(0, 1)} ${formatScore(item[`score_${person}`])}`)
+      .join(" · ");
+  }
+
+  function averageScore(item) {
+    const scores = Object.keys(NAMES).map(person => item[`score_${person}`]).filter(Boolean);
+    return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : 0;
+  }
+
   /* ---------- shelves ---------- */
 
   // Without a picture, a cover is drawn from the title: its own colour, the title and the kind's icon.
@@ -78,9 +203,6 @@
     return cover;
   }
 
-  function hearts(count) {
-    return count ? "♥".repeat(count) + "♡".repeat(5 - count) : "";
-  }
 
   function card(item) {
     const words = KINDS[item.kind];
@@ -91,8 +213,13 @@
     if (item.status === "want") button.append(el("span", "shelf-ribbon", words.want));
     const label = el("span", "shelf-label");
     label.append(el("b", "", item.title));
-    const meta = item.status === "done" ? [hearts(item.rating), item.done_on ? item.done_on.slice(0, 7).replace("-", ".") : ""].filter(Boolean).join(" ") : "";
-    if (meta) label.append(el("small", "", meta));
+    if (item.status === "done") {
+      const average = averageScore(item);
+      if (average) label.append(starRow(average, "shelf-stars small"));
+      const scores = scoreLine(item);
+      if (scores) label.append(el("small", "", scores));
+      if (item.done_on) label.append(el("small", "shelf-date", item.done_on.slice(0, 7).replace("-", ".")));
+    }
     button.append(label);
     button.addEventListener("click", () => openForm(item.kind, item));
     return button;
@@ -150,29 +277,32 @@
   async function load() {
     const data = await call("/api/shelf", { cache: "no-store" });
     items = Array.isArray(data.items) ? data.items : [];
+    me = data.me || null;
     loaded = true;
     render();
   }
 
   /* ---------- the form ---------- */
 
-  for (let value = 1; value <= 5; value += 1) {
-    const heart = el("button", "", "♥");
-    heart.type = "button";
-    heart.setAttribute("role", "radio");
-    heart.setAttribute("aria-label", `${value} 颗心`);
-    heart.addEventListener("click", () => setRating(editing.rating === value ? 0 : value));
-    heartsBox.append(heart);
-  }
-
-  function setRating(value) {
-    editing.rating = value;
-    [...heartsBox.children].forEach((heart, index) => {
-      heart.classList.toggle("on", index < value);
-      heart.setAttribute("aria-checked", String(index + 1 === value));
+  // One line per person: your own is a picker, the other's is shown as it is.
+  function renderScores() {
+    const item = editing.item;
+    scoresBox.replaceChildren(el("span", "shelf-scores-title", "评分"));
+    Object.keys(NAMES).forEach(person => {
+      const row = el("div", `shelf-score-row by-${person}`);
+      row.append(el("span", "shelf-score-who", NAMES[person]));
+      if (person === me) {
+        row.append(scorePicker(editing.myScore, value => { editing.myScore = value; editing.scoreChanged = true; }));
+      } else {
+        const score = item ? item[`score_${person}`] : null;
+        const shown = el("span", "shelf-score-other");
+        shown.append(starRow(score), el("b", score ? "" : "empty", score ? formatScore(score) : "还没打分"));
+        row.append(shown);
+      }
+      scoresBox.append(row);
     });
+    if (!me) scoresBox.append(el("p", "shelf-hint", "没有认出你是谁，只能查看评分。"));
   }
-
   function setStatus(value) {
     editing.status = value;
     statusBox.querySelectorAll("button").forEach(button => {
@@ -246,7 +376,7 @@
   function openForm(kind, item) {
     const words = KINDS[kind];
     if (editing && editing.coverUrl) URL.revokeObjectURL(editing.coverUrl);
-    editing = { kind, item, status: item ? item.status : "done", rating: 0, coverFile: null, coverUrl: "", dropCover: false };
+    editing = { kind, item, status: item ? item.status : "done", myScore: item && me ? item[`score_${me}`] || 0 : 0, scoreChanged: false, coverFile: null, coverUrl: "", dropCover: false };
     document.getElementById("shelf-form-kicker").textContent = words.latin;
     document.getElementById("shelf-form-title").textContent = item ? item.title : words.add;
     statusBox.querySelector('[data-status="done"]').textContent = words.done;
@@ -257,7 +387,7 @@
     noteInput.value = item ? item.note || "" : "";
     noteInput.placeholder = kind === "movie" ? "最喜欢的一幕、一句台词……" : "最好笑的一关、谁总是拖后腿……";
     setStatus(editing.status);
-    setRating(item ? item.rating || 0 : 0);
+    renderScores();
     const who = item && NAMES[item.created_by] ? `${NAMES[item.created_by]}放上来的` : "";
     statusText.textContent = who;
     saveButton.textContent = item ? "保存修改" : "放上书架";
@@ -298,9 +428,10 @@
       title,
       status: editing.status,
       done_on: editing.status === "done" ? dateInput.value || null : null,
-      rating: editing.status === "done" && editing.rating ? editing.rating : null,
       note: noteInput.value.trim()
     };
+    // Send my score only when I changed it (or when adding), so saving never clears it by accident.
+    if (me && editing.status === "done" && (editing.scoreChanged || !editing.item)) fields.my_score = editing.myScore || null;
     const current = editing;
     saveButton.disabled = true;
     statusText.textContent = "正在保存…";
