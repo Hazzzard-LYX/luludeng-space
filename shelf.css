@@ -120,3 +120,19 @@ html{scroll-behavior:smooth}
   .shelf-hint{flex-basis:100%}
 }
 .shelf-label .shelf-date{color:#b3a395}
+/* Games: the months we played them. */
+.shelf-months{display:flex;flex-direction:column;gap:7px}
+.shelf-months[hidden]{display:none}
+.shelf-month-head{display:flex;align-items:center;gap:6px;font-size:12px;color:#7a5f4b}
+.shelf-month-head>span{margin-right:auto}
+.shelf-month-year{min-width:62px;text-align:center;font-weight:500;color:var(--ink)}
+.shelf-month-step{position:relative;width:28px;height:26px;border:1px solid #8a5a3640;background:#fff;color:#7a5f4b;font:inherit;font-size:15px;line-height:1;cursor:pointer}
+.shelf-month-step.has-picks:after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--wood)}
+.shelf-month-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;touch-action:none;user-select:none}
+.shelf-month{height:32px;border:1px solid #8a5a3640;background:#fff;color:#7a5f4b;font:inherit;font-size:12px;cursor:pointer;padding:0}
+.shelf-month:hover{background:#f6ede2}
+.shelf-month.active{background:var(--wood);border-color:var(--wood);color:#fffaf2}
+.shelf-month-foot{display:flex;align-items:baseline;gap:10px;font-size:12px;color:var(--ink)}
+.shelf-month-summary{flex:1;line-height:1.5}
+.shelf-months .shelf-hint{margin:0}
+.shelf-month-foot .shelf-link[hidden]{display:none}

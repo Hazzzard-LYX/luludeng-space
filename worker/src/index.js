@@ -1541,6 +1541,10 @@ const SHELF_STATUSES = new Set(["done", "want"]);
 const MAX_SHELF_TITLE_LENGTH = 60;
 const MAX_SHELF_NOTE_LENGTH = 300;
 const MAX_SHELF_COVER_BYTES = 10 * 1024 * 1024;
+// Games aren't played in a day: a game can have the months we played it (play_months, migration 0020),
+// stored as "2026-03,2026-04,2026-08" — runs of months or scattered ones. done_on then follows the
+// last month, so the newest-first order still works.
+const MAX_SHELF_PLAY_MONTHS = 120;
 
 function shelfFileUrl(url, objectKey) {
   return `${url.origin}${SHELF_FILE_PREFIX}${objectKey.split("/").map(encodeURIComponent).join("/")}`;
@@ -1556,6 +1560,13 @@ function readShelfFields(body) {
   if (!SHELF_STATUSES.has(status)) return { error: "状态无效" };
   if (note.length > MAX_SHELF_NOTE_LENGTH) return { error: `感想最多 ${MAX_SHELF_NOTE_LENGTH} 个字` };
   if (doneOn && !/^\d{4}-\d{2}-\d{2}$/.test(doneOn)) return { error: "日期格式无效" };
+  // play_months: absent = leave them as they are (pages from before this send none), [] = clear them.
+  const hasMonths = Object.hasOwn(body, "play_months");
+  const rawMonths = Array.isArray(body.play_months) ? body.play_months : cleanString(body.play_months).split(",").filter(Boolean);
+  const months = [...new Set(rawMonths.map(month => cleanString(month)))].sort();
+  if (months.length > MAX_SHELF_PLAY_MONTHS) return { error: `最多选 ${MAX_SHELF_PLAY_MONTHS} 个月` };
+  if (months.some(month => !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))) return { error: "月份格式无效" };
+  const playMonths = status === "done" && months.length ? months.join(",") : null;
   // my_score: the sender's own score; absent = leave it as it is, null = clear it.
   const hasScore = Object.hasOwn(body, "my_score");
   const score = body.my_score == null || body.my_score === "" ? null : Number(body.my_score);
@@ -1563,7 +1574,11 @@ function readShelfFields(body) {
     return { error: "评分需要 0.1-5.0 分，最多一位小数" };
   }
   return {
-    item: { title, status, note, done_on: status === "done" ? doneOn || null : null },
+    item: {
+      title, status, note,
+      done_on: status !== "done" ? null : playMonths ? `${months[months.length - 1]}-01` : doneOn || null,
+      ...(hasMonths || status !== "done" ? { play_months: playMonths } : {})
+    },
     score: hasScore ? { value: score === null ? null : Math.round(score * 10) / 10 } : null
   };
 }
@@ -1572,7 +1587,7 @@ const SHELF_SCORE_COLUMNS = { lulu: "score_lulu", dengdeng: "score_dengdeng" };
 
 async function listShelf(request, env, url, user) {
   const { results } = await env.DB.prepare(`
-    SELECT id, kind, title, status, done_on, score_lulu, score_dengdeng, note, cover_key, created_by, created_at
+    SELECT id, kind, title, status, done_on, play_months, score_lulu, score_dengdeng, note, cover_key, created_by, created_at
     FROM shelf_items WHERE visible = 1
     ORDER BY created_at DESC, id DESC
   `).all();
@@ -1598,9 +1613,9 @@ async function createShelfItem(request, env, user) {
   if (score && me) scores[SHELF_SCORE_COLUMNS[me]] = score.value;
   const created = { id: crypto.randomUUID(), kind, ...item, ...scores, created_by: me || null, created_at: new Date().toISOString() };
   await env.DB.prepare(`
-    INSERT INTO shelf_items (id, kind, title, status, done_on, score_lulu, score_dengdeng, note, created_by, created_at, visible)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 1)
-  `).bind(created.id, kind, item.title, item.status, item.done_on, scores.score_lulu, scores.score_dengdeng, item.note, created.created_by, created.created_at).run();
+    INSERT INTO shelf_items (id, kind, title, status, done_on, play_months, score_lulu, score_dengdeng, note, created_by, created_at, visible)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1)
+  `).bind(created.id, kind, item.title, item.status, item.done_on, item.play_months || null, scores.score_lulu, scores.score_dengdeng, item.note, created.created_by, created.created_at).run();
   return json(request, env, { ok: true, item: { ...created, cover: null } }, 201);
 }
 
@@ -1621,6 +1636,9 @@ async function updateShelfItem(request, env, user) {
     UPDATE shelf_items SET title = ?2, status = ?3, done_on = ?4, note = ?5
     WHERE id = ?1 AND visible = 1
   `).bind(id, item.title, item.status, item.done_on, item.note)];
+  if (Object.hasOwn(item, "play_months")) {
+    statements.push(env.DB.prepare("UPDATE shelf_items SET play_months = ?2 WHERE id = ?1 AND visible = 1").bind(id, item.play_months));
+  }
   // Only the sender's own score column, chosen from a fixed list.
   if (score) statements.push(env.DB.prepare(`UPDATE shelf_items SET ${SHELF_SCORE_COLUMNS[me]} = ?2 WHERE id = ?1 AND visible = 1`).bind(id, score.value));
   const [result] = await env.DB.batch(statements);

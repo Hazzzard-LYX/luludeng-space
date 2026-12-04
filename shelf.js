@@ -50,6 +50,31 @@
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   }
 
+  /* ---------- play months (games) ---------- */
+
+  const pad2 = number => String(number).padStart(2, "0");
+  const monthIndex = key => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1;
+  const monthOf = index => `${Math.floor(index / 12)}-${pad2(index % 12 + 1)}`;
+  const playMonthsOf = item => (item && item.play_months ? item.play_months.split(",").filter(Boolean) : []);
+
+  // Months in short, runs joined up: 2026.03–05、2026.08、2025.11–2026.02. With `limit`, only that
+  // many runs and then "等 N 个月".
+  function formatMonths(months, limit = Infinity) {
+    const sorted = [...new Set(months)].map(monthIndex).sort((a, b) => a - b);
+    const runs = [];
+    sorted.forEach(index => {
+      const last = runs[runs.length - 1];
+      if (last && index === last[1] + 1) last[1] = index;
+      else runs.push([index, index]);
+    });
+    const show = index => monthOf(index).replace("-", ".");
+    const text = runs.slice(0, limit).map(([from, to]) => {
+      if (from === to) return show(from);
+      return Math.floor(from / 12) === Math.floor(to / 12) ? `${show(from)}–${pad2(to % 12 + 1)}` : `${show(from)}–${show(to)}`;
+    }).join("、");
+    return runs.length > limit ? `${text} 等 ${sorted.length} 个月` : text;
+  }
+
   function hash(text) {
     let value = 2166136261;
     for (const char of text) value = Math.imul(value ^ char.codePointAt(0), 16777619);
@@ -218,7 +243,9 @@
       if (average) label.append(starRow(average, "shelf-stars small"));
       const scores = scoreLine(item);
       if (scores) label.append(el("small", "", scores));
-      if (item.done_on) label.append(el("small", "shelf-date", item.done_on.slice(0, 7).replace("-", ".")));
+      const months = item.kind === "game" ? playMonthsOf(item) : [];
+      if (months.length) label.append(el("small", "shelf-date", formatMonths(months, 2)));
+      else if (item.done_on) label.append(el("small", "shelf-date", item.done_on.slice(0, 7).replace("-", ".")));
     }
     button.append(label);
     button.addEventListener("click", () => openForm(item.kind, item));
@@ -310,7 +337,121 @@
       button.classList.toggle("active", on);
       button.setAttribute("aria-checked", String(on));
     });
-    form.querySelectorAll(".shelf-done-only").forEach(node => { node.hidden = value !== "done"; });
+    // The date is for movies, the months for games.
+    form.querySelectorAll(".shelf-done-only").forEach(node => {
+      node.hidden = value !== "done" || Boolean(node.dataset.kind && node.dataset.kind !== editing.kind);
+    });
+  }
+
+  // Games: which months we played. Click months one by one, drag across a run of them, or Shift-click
+  // to fill in everything since the month clicked before; ‹ › go to other years.
+  const monthsBox = document.getElementById("shelf-months");
+  const monthHead = el("div", "shelf-month-head");
+  const prevYear = el("button", "shelf-month-step", "‹");
+  const nextYear = el("button", "shelf-month-step", "›");
+  const yearLabel = el("b", "shelf-month-year");
+  prevYear.type = nextYear.type = "button";
+  prevYear.setAttribute("aria-label", "上一年");
+  nextYear.setAttribute("aria-label", "下一年");
+  monthHead.append(el("span", "", "玩的月份"), prevYear, yearLabel, nextYear);
+  const monthGrid = el("div", "shelf-month-grid");
+  const monthButtons = Array.from({ length: 12 }, (_, index) => {
+    const button = el("button", "shelf-month", `${index + 1}月`);
+    button.type = "button";
+    monthGrid.append(button);
+    return button;
+  });
+  const monthFoot = el("div", "shelf-month-foot");
+  const monthSummary = el("span", "shelf-month-summary");
+  const clearMonths = el("button", "shelf-link", "清空");
+  clearMonths.type = "button";
+  monthFoot.append(monthSummary, clearMonths);
+  monthsBox.append(monthHead, monthGrid, monthFoot, el("p", "shelf-hint", "连续的几个月可以按住拖过去，或者按住 Shift 点首尾两个月"));
+
+  let picked = new Set();
+  let shownYear = new Date().getFullYear();
+  let lastMonth = null;
+  let painting = null; // while dragging: true = adding months, false = taking them off
+  let pointerPicked = false; // the click that follows a pointerdown was already handled there
+
+  function renderMonths() {
+    yearLabel.textContent = `${shownYear} 年`;
+    monthButtons.forEach((button, index) => {
+      const on = picked.has(`${shownYear}-${pad2(index + 1)}`);
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", String(on));
+      button.setAttribute("aria-label", `${shownYear} 年 ${index + 1} 月`);
+    });
+    const before = [...picked].filter(key => Number(key.slice(0, 4)) < shownYear).length;
+    const after = [...picked].filter(key => Number(key.slice(0, 4)) > shownYear).length;
+    prevYear.classList.toggle("has-picks", before > 0);
+    nextYear.classList.toggle("has-picks", after > 0);
+    monthSummary.textContent = picked.size ? `${formatMonths([...picked])}（共 ${picked.size} 个月）` : "还没选月份";
+    clearMonths.hidden = !picked.size;
+  }
+
+  function setMonth(key, on) {
+    if (on) picked.add(key);
+    else picked.delete(key);
+  }
+
+  function monthAt(x, y) {
+    const button = document.elementFromPoint(x, y)?.closest(".shelf-month");
+    const index = monthButtons.indexOf(button);
+    return index < 0 ? null : `${shownYear}-${pad2(index + 1)}`;
+  }
+
+  monthGrid.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    const key = monthAt(event.clientX, event.clientY);
+    if (!key) return;
+    event.preventDefault();
+    pointerPicked = true;
+    if (event.shiftKey && lastMonth) {
+      const [from, to] = [monthIndex(lastMonth), monthIndex(key)].sort((a, b) => a - b);
+      for (let index = from; index <= to; index += 1) picked.add(monthOf(index));
+    } else {
+      painting = !picked.has(key);
+      setMonth(key, painting);
+    }
+    lastMonth = key;
+    renderMonths();
+  });
+  monthGrid.addEventListener("pointermove", event => {
+    if (painting === null) return;
+    const key = monthAt(event.clientX, event.clientY);
+    if (!key || picked.has(key) === painting) return;
+    setMonth(key, painting);
+    lastMonth = key;
+    renderMonths();
+  });
+  // The click comes right after pointerup; after that a click is from the keyboard again.
+  window.addEventListener("pointerup", () => { painting = null; setTimeout(() => { pointerPicked = false; }, 0); });
+  window.addEventListener("pointercancel", () => { painting = null; });
+  // Keyboard (Enter / Space): one month at a time. Mouse and touch are handled on pointerdown.
+  monthButtons.forEach((button, index) => button.addEventListener("click", event => {
+    if (pointerPicked) { pointerPicked = false; return; }
+    const key = `${shownYear}-${pad2(index + 1)}`;
+    setMonth(key, !picked.has(key));
+    lastMonth = key;
+    renderMonths();
+  }));
+  prevYear.addEventListener("click", () => { shownYear -= 1; renderMonths(); });
+  nextYear.addEventListener("click", () => { shownYear += 1; renderMonths(); });
+  clearMonths.addEventListener("click", () => { picked.clear(); lastMonth = null; renderMonths(); });
+
+  function openMonths(item) {
+    const now = new Date();
+    const thisMonth = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
+    // Games saved before months existed have a single date: start from its month.
+    const months = item ? playMonthsOf(item) : [thisMonth];
+    if (item && !months.length && item.done_on) months.push(item.done_on.slice(0, 7));
+    picked = new Set(months);
+    lastMonth = null;
+    painting = null;
+    const newest = [...picked].sort().pop();
+    shownYear = newest ? Number(newest.slice(0, 4)) : now.getFullYear();
+    renderMonths();
   }
   statusBox.querySelectorAll("button").forEach(button => {
     button.setAttribute("role", "radio");
@@ -384,6 +525,7 @@
     titleInput.value = item ? item.title : "";
     titleInput.placeholder = kind === "movie" ? "比如：海街日记" : "比如：双人成行";
     dateInput.value = item ? item.done_on || "" : today();
+    openMonths(item);
     noteInput.value = item ? item.note || "" : "";
     noteInput.placeholder = kind === "movie" ? "最喜欢的一幕、一句台词……" : "最好笑的一关、谁总是拖后腿……";
     setStatus(editing.status);
@@ -430,6 +572,10 @@
       done_on: editing.status === "done" ? dateInput.value || null : null,
       note: noteInput.value.trim()
     };
+    if (editing.kind === "game") {
+      fields.done_on = null;
+      fields.play_months = editing.status === "done" ? [...picked].sort() : [];
+    }
     // Send my score only when I changed it (or when adding), so saving never clears it by accident.
     if (me && editing.status === "done" && (editing.scoreChanged || !editing.item)) fields.my_score = editing.myScore || null;
     const current = editing;

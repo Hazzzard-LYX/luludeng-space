@@ -214,4 +214,7 @@ ALTER TABLE food_spots ADD COLUMN score_dengdeng REAL CHECK (score_dengdeng IS N
 UPDATE food_spots SET score_lulu = round(COALESCE(score, stars, rating), 1) WHERE COALESCE(score, stars, rating) IS NOT NULL AND created_by = 'lulu' AND score_lulu IS NULL;
 UPDATE food_spots SET score_dengdeng = round(COALESCE(score, stars, rating), 1) WHERE COALESCE(score, stars, rating) IS NOT NULL AND created_by = 'dengdeng' AND score_dengdeng IS NULL;
 
+-- 书架: the months we played a game (runs or scattered months), e.g. "2026-03,2026-04,2026-08".
+ALTER TABLE shelf_items ADD COLUMN play_months TEXT CHECK (play_months IS NULL OR length(play_months) <= 1000);
+
 PRAGMA optimize;
