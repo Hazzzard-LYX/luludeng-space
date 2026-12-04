@@ -137,48 +137,56 @@ html{scroll-behavior:smooth}
 .shelf-months .shelf-hint{margin:0}
 .shelf-month-foot .shelf-link[hidden]{display:none}
 
-/* Wooden cabinets: a walnut frame, an oak back panel (grain + board seams) and thick planks.
-   Titles under the covers sit on little paper tags so they stay readable on the wood. */
-.shelf-page{--oak:#c99a68;--oak-light:#d8ae7e;--oak-dark:#b4824f;--walnut:#6b4126;--walnut-dark:#4a2b17}
-.shelf-hero{background:
-  repeating-linear-gradient(178deg,#ffffff0d 0 2px,transparent 2px 11px),
-  repeating-linear-gradient(181deg,#5e3b2210 0 1px,transparent 1px 7px),
-  linear-gradient(160deg,var(--oak-light),var(--oak) 60%,var(--oak-dark));
-  border:0;box-shadow:inset 0 0 0 10px var(--walnut),inset 0 0 0 11px #ffffff22,0 18px 40px #5e3b2230}
-.shelf-hero .shelf-kicker{color:#fff3e0cc}
-.shelf-hero h1{color:#fffaf2;text-shadow:0 2px 0 #5e3b2255}
-.shelf-hero p{color:#fff3e3}
-.shelf-jump a{background:#fffaf2e8;border-color:transparent}
+/* ---------- walnut cabinets ----------
+   Each shelf is a dark walnut cabinet lit from the top like a lamp; covers stand on honey-wood planks
+   (top face, front edge, shadow below); titles and scores in cream straight on the wood. */
+.shelf-page{--cab:#3a2516;--cab-deep:#25170d;--honey:#c8935a;--honey-light:#e2b47c;--honey-dark:#9a6636;--cream:#f6ead8;--cream-soft:#d7bd9b;
+  background:radial-gradient(circle at 50% -10%,#f6ecdc 0,transparent 55%),linear-gradient(180deg,#efe3d1,#e6d6c0)}
+.shelf-page .page-head{background:#f3e9da}
 
-.shelf-section{border:0;background:
-  repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#5e3b221f calc(25% - 2px) 25%),
-  repeating-linear-gradient(92deg,#ffffff0f 0 2px,transparent 2px 13px),
-  repeating-linear-gradient(88deg,#5e3b2212 0 1px,transparent 1px 6px),
-  linear-gradient(180deg,var(--oak-light),var(--oak) 45%,var(--oak-dark));
-  box-shadow:inset 0 0 0 12px var(--walnut),inset 0 0 0 13px #ffffff26,inset 0 18px 26px -8px #3b2e2555,0 16px 36px #3b2e2533;
-  padding:30px 32px 34px}
-.shelf-head small{color:#fff3e0cc}
-.shelf-head h2{color:#fffaf2;text-shadow:0 2px 0 #5e3b2255}
-.shelf-count{color:#fff3e3}
-.shelf-add{background:var(--walnut);box-shadow:0 6px 14px #3b2e2540}
-.shelf-add:hover{background:var(--walnut-dark)}
-.shelf-filters button{background:#fffaf2d9;border-color:transparent}
-.shelf-filters button.active{background:var(--walnut);border-color:var(--walnut)}
-.shelf-empty{color:#fff3e3}
+.shelf-hero{margin:34px 0 18px;padding:18px 20px 8px;background:none;border:0;box-shadow:none}
+.shelf-hero .shelf-kicker{color:var(--honey-dark)}
+.shelf-hero h1{color:var(--cab);letter-spacing:.14em}
+.shelf-hero p{color:#8a6c52}
+.shelf-jump a{background:#fbf4ea;border-color:#9a663633;color:var(--cab)}
+.shelf-jump a:hover{background:#f3e2cc}
 
-.shelf-rack{background:repeating-linear-gradient(180deg,
-  transparent 0 calc(var(--row) - 24px),
-  #3b2e2533 calc(var(--row) - 24px) calc(var(--row) - 20px),
-  #e2bb8a calc(var(--row) - 20px) calc(var(--row) - 17px),
-  #8a5a36 calc(var(--row) - 17px) calc(var(--row) - 8px),
-  var(--walnut-dark) calc(var(--row) - 8px) calc(var(--row) - 4px),
-  #3b2e2540 calc(var(--row) - 4px) var(--row))}
-.shelf-item{height:calc(var(--row) - 20px)}
-.shelf-label{padding:4px 6px 5px;background:#fffaf2ee;box-shadow:0 2px 5px #3b2e2533;box-sizing:border-box}
-.shelf-label .shelf-date{color:#a8927e}
+.shelf-section{position:relative;margin-top:26px;padding:28px 30px 30px;border:0;border-radius:14px;overflow:hidden;
+  background:
+    radial-gradient(ellipse 70% 260px at 50% 0,#ffd39a26 0,transparent 100%),
+    repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 5px,#00000008 5px 6px,transparent 6px 17px),
+    linear-gradient(180deg,#432b1a,var(--cab) 40%,var(--cab-deep));
+  box-shadow:inset 0 1px 0 #ffffff14,inset 14px 0 24px -14px #000a,inset -14px 0 24px -14px #000a,0 2px 0 #ffffff80,0 22px 44px #3a25163d}
+.shelf-head small{color:var(--honey-light);opacity:.85}
+.shelf-head h2{color:var(--cream)}
+.shelf-count{color:var(--cream-soft)}
+.shelf-add{border-radius:20px;background:linear-gradient(180deg,var(--honey-light),var(--honey));color:var(--cab-deep);font-weight:600;box-shadow:0 6px 16px #0006,inset 0 1px 0 #fff6}
+.shelf-add:hover{background:linear-gradient(180deg,#ecc08a,var(--honey-light))}
+.shelf-filters button{background:transparent;border-color:#f6ead838;color:var(--cream-soft)}
+.shelf-filters button:hover{border-color:#f6ead880;color:var(--cream)}
+.shelf-filters button.active{background:var(--honey);border-color:var(--honey);color:var(--cab-deep)}
+.shelf-empty{color:var(--cream-soft)}
+
+/* planks: shadow cast on the back wall, light top face, honey front edge, dark underside */
+.shelf-rack{margin:4px -30px 0;padding:14px 30px 0;background:repeating-linear-gradient(180deg,
+  #00000038 0,transparent 22px,transparent calc(var(--row) - 26px),
+  #0000004d calc(var(--row) - 26px) calc(var(--row) - 22px),
+  var(--honey-light) calc(var(--row) - 22px) calc(var(--row) - 17px),
+  var(--honey) calc(var(--row) - 17px) calc(var(--row) - 7px),
+  var(--honey-dark) calc(var(--row) - 7px) calc(var(--row) - 3px),
+  #1a0f07 calc(var(--row) - 3px) var(--row))}
+.shelf-item{height:calc(var(--row) - 22px)}
+.shelf-cover{box-shadow:0 1px 0 #ffffff1f inset,3px 0 6px #0000004d,0 10px 16px #0000006b}
+.shelf-label b{color:var(--cream)}
+.shelf-label small{color:var(--cream-soft)}
+.shelf-label .shelf-date{color:#b49878}
+.shelf-label .shelf-star::before{color:#ffffff2e}
+.shelf-label .shelf-star-fill::before{color:#f2b765}
+.shelf-ribbon{background:var(--honey-light);color:var(--cab-deep);font-weight:600}
+.shelf-item:focus-visible .shelf-cover{outline-color:var(--honey-light)}
 
 @media(max-width:760px){
-  .shelf-section{padding:22px 16px 26px;box-shadow:inset 0 0 0 8px var(--walnut),inset 0 0 0 9px #ffffff26,inset 0 14px 20px -8px #3b2e2555,0 12px 28px #3b2e2533}
-  .shelf-hero{box-shadow:inset 0 0 0 8px var(--walnut),inset 0 0 0 9px #ffffff22,0 12px 28px #5e3b2230}
+  .shelf-hero{margin:16px 0 8px;padding:12px 8px 4px}
+  .shelf-section{padding:22px 16px 24px;border-radius:12px}
+  .shelf-rack{margin:4px -16px 0;padding:12px 16px 0}
 }
-.shelf-hero p,.shelf-hero .shelf-kicker,.shelf-head small,.shelf-count,.shelf-empty{text-shadow:0 1px 2px #4a2b17aa}
