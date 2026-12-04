@@ -23,6 +23,7 @@ const SHELF_PATH = "/api/shelf";
 const SHELF_UPDATE_PATH = "/api/shelf/update";
 const SHELF_COVER_PATH = "/api/shelf/cover";
 const SHELF_FILE_PREFIX = "/api/shelf/file/";
+const LAYOUT_PATH = "/api/layout";
 const TRIP_NOTE_PHOTOS_PATH = "/api/trip-notes/photos";
 const TRIP_NOTE_FILE_PREFIX = "/api/trip-notes/file/";
 const SESSION_PATH = "/api/session";
@@ -1671,6 +1672,71 @@ async function serveShelfFile(request, env, url) {
   return new Response(object.body, { headers });
 }
 
+/* ---------- custom page layouts ---------- */
+
+// The desktop home page can be rearranged by hand (home-layout.js): each block's position, size and tilt,
+// stored as fractions of the page so it scales with the screen. One shared layout per page; DELETE resets it.
+const LAYOUT_PAGES = { home: ["wish", "board", "shelf", "clock", "photos", "places", "food", "trip"] };
+const MAX_LAYOUT_BYTES = 4096;
+
+function cleanLayout(page, raw) {
+  const keys = LAYOUT_PAGES[page];
+  const items = raw && typeof raw === "object" && raw.items && typeof raw.items === "object" ? raw.items : null;
+  if (!items) return null;
+  const inRange = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+  const refW = Number(raw.refW), refH = Number(raw.refH);
+  if (!inRange(refW, 300, 10000) || !inRange(refH, 200, 10000)) return null;
+  // Per block: centre (cx, cy) as a fraction of the page, box size (bw, bh) in px on the reference screen
+  // (refW × refH), zoom s and tilt r in degrees.
+  const clean = {};
+  const round = (value, digits) => Math.round(value * 10 ** digits) / 10 ** digits;
+  for (const key of keys) {
+    const item = items[key];
+    if (item == null) continue;
+    const [cx, cy, bw, bh, s, r] = ["cx", "cy", "bw", "bh", "s", "r"].map(name => Number(item[name]));
+    if (!inRange(cx, -0.5, 1.5) || !inRange(cy, -0.5, 1.5) || !inRange(bw, 20, 4000) || !inRange(bh, 20, 4000)
+      || !inRange(s, 0.1, 5) || !inRange(r, -180, 180)) return null;
+    clean[key] = { cx: round(cx, 4), cy: round(cy, 4), bw: round(bw, 1), bh: round(bh, 1), s: round(s, 3), r: round(r, 1) };
+  }
+  return Object.keys(clean).length ? { version: 2, refW: Math.round(refW), refH: Math.round(refH), items: clean } : null;
+}
+
+async function getLayout(request, env, url) {
+  const page = cleanString(url.searchParams.get("page"));
+  if (!LAYOUT_PAGES[page]) return json(request, env, { error: "没有这个页面" }, 404);
+  const row = await env.DB.prepare("SELECT layout, updated_by, updated_at FROM site_layouts WHERE page = ?1").bind(page).first();
+  let layout = null;
+  try { layout = row ? JSON.parse(row.layout) : null; } catch { layout = null; }
+  return json(request, env, { page, layout, updated_by: row ? row.updated_by : null, updated_at: row ? row.updated_at : null });
+}
+
+async function saveLayout(request, env, user) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (bodyError) {
+    return jsonBodyError(request, env, bodyError);
+  }
+  const page = cleanString(body.page);
+  if (!LAYOUT_PAGES[page]) return json(request, env, { error: "没有这个页面" }, 404);
+  const layout = cleanLayout(page, body.layout);
+  if (!layout) return json(request, env, { error: "布局数据无效" }, 400);
+  const text = JSON.stringify(layout);
+  if (text.length > MAX_LAYOUT_BYTES) return json(request, env, { error: "布局数据太大" }, 413);
+  await env.DB.prepare(`
+    INSERT INTO site_layouts (page, layout, updated_by, updated_at) VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT(page) DO UPDATE SET layout = excluded.layout, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+  `).bind(page, text, personOf(env, user) || null, new Date().toISOString()).run();
+  return json(request, env, { ok: true, layout });
+}
+
+async function resetLayout(request, env, url) {
+  const page = cleanString(url.searchParams.get("page"));
+  if (!LAYOUT_PAGES[page]) return json(request, env, { error: "没有这个页面" }, 404);
+  await env.DB.prepare("DELETE FROM site_layouts WHERE page = ?1").bind(page).run();
+  return json(request, env, { ok: true });
+}
+
 /* ---------- router ---------- */
 
 async function route(request, env, url, user, ctx) {
@@ -1812,6 +1878,13 @@ async function route(request, env, url, user, ctx) {
 
   if (pathname.startsWith(TRIP_NOTE_FILE_PREFIX)) {
     if (method === "GET" || method === "HEAD") return serveTripNoteFile(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === LAYOUT_PATH) {
+    if (method === "GET") return getLayout(request, env, url);
+    if (method === "POST") return saveLayout(request, env, user);
+    if (method === "DELETE") return resetLayout(request, env, url);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 

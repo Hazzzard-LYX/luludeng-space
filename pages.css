@@ -372,3 +372,36 @@
 /* make room for 书架 under 愿望单: 愿望单 starts just below the header, the bottom cards stay at the bottom */
 @media(min-width:761px){.matcha-home .home-wish-note:not(.home-shelf-note){top:76px}}
 @media(min-width:761px) and (max-height:960px){.home-wish-note:not(.home-shelf-note) .home-note-latest{display:none}.home-wish-note:not(.home-shelf-note){padding-bottom:12px}.home-shelf-note.compact li{padding:5px 0}.home-shelf-note.compact h2{margin:2px 0 6px}}
+
+/* 排版 (home-layout.js): a hand-made home layout on desktop. The blocks are placed by inline styles,
+   relative to .matcha-shell, so the 照片墙/地图册 row stops being their box. */
+.matcha-home .matcha-shell.home-custom .home-doors{position:static;transform:none!important}
+.matcha-shell.home-custom .layout-block{transition:none}
+.layout-toggle{position:fixed;right:18px;bottom:16px;z-index:60;border:1px solid #79906c55;background:#fbfaf3e6;color:#526b48;border-radius:999px;padding:7px 14px;font:13px inherit;cursor:pointer;box-shadow:0 6px 18px #52694622;opacity:.55;transition:opacity .2s}
+.layout-toggle:hover,.layout-toggle:focus-visible{opacity:1}
+.layout-toggle[hidden],.layout-bar[hidden]{display:none}
+@media(max-width:760px){.layout-toggle,.layout-bar{display:none!important}}
+.layout-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:70;width:min(720px,calc(100vw - 32px));background:#fbfaf3f5;border:1px solid #79906c55;border-radius:14px;box-shadow:0 14px 40px #52694633;padding:10px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;color:#3f5440;font-size:13px}
+.layout-tips{grid-column:1/-1;margin:0;font-size:12px;color:#7b8c72}
+.layout-fields{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.layout-fields b{min-width:72px;color:#526b48}
+.layout-fields input{width:62px;padding:3px 5px;border:1px solid #79906c55;border-radius:6px;background:#fff;font:inherit}
+.layout-actions{display:flex;gap:8px}
+.layout-actions button{border:1px solid #79906c55;background:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer;color:#3f5440}
+.layout-actions .primary{background:#526b48;color:#fff;border-color:#526b48}
+.layout-actions button:disabled{opacity:.5;cursor:default}
+.layout-status{grid-column:1/-1;margin:0;font-size:12px;color:#a35b4b;min-height:0}
+.layout-status:empty{display:none}
+body.home-editing .layout-block{cursor:move;user-select:none;outline:1px dashed #526b4888;outline-offset:2px}
+body.home-editing .layout-block *{pointer-events:none}
+body.home-editing .layout-block .layout-handle{pointer-events:auto}
+body.home-editing .layout-block.layout-selected{outline:2px solid #526b48;z-index:20!important}
+.layout-handle{display:none;position:absolute;width:12px;height:12px;margin:-6px;background:#fff;border:2px solid #526b48;border-radius:3px;z-index:5;transform:scale(var(--layout-inv,1));box-sizing:border-box}
+.layout-selected>.layout-handle{display:block}
+.layout-handle.h-n{left:50%;top:0;cursor:ns-resize}.layout-handle.h-s{left:50%;top:100%;cursor:ns-resize}
+.layout-handle.h-e{left:100%;top:50%;cursor:ew-resize}.layout-handle.h-w{left:0;top:50%;cursor:ew-resize}
+.layout-handle.h-ne{left:100%;top:0;cursor:nesw-resize}.layout-handle.h-sw{left:0;top:100%;cursor:nesw-resize}
+.layout-handle.h-nw{left:0;top:0;cursor:nwse-resize}.layout-handle.h-se{left:100%;top:100%;cursor:nwse-resize}
+.layout-handle.h-rotate{left:50%;top:-30px;border-radius:50%;background:#526b48;cursor:grab}
+.layout-handle:before{content:"";position:absolute;inset:-7px}
+.layout-handle.h-rotate:after{content:"";position:absolute;left:50%;top:100%;width:2px;height:18px;margin-left:-1px;background:#526b48}

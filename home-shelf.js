@@ -13,6 +13,14 @@
 
   function place() {
     note.classList.remove("compact", "tiny");
+    // A hand-made layout (home-layout.js) places and sizes the note itself: just show as much as fits.
+    if (shell && shell.classList.contains("home-custom")) {
+      for (const step of ["compact", "tiny"]) {
+        if (note.scrollHeight <= note.clientHeight + 1) break;
+        note.classList.add(step);
+      }
+      return;
+    }
     note.style.top = "";
     if (phone.matches || !wish || !photos || !shell) return;
     const base = shell.getBoundingClientRect().top;
@@ -38,6 +46,7 @@
   }
   document.fonts?.ready.then(queue);
   window.addEventListener("load", queue);
+  window.addEventListener("home-layout", queue);
   queue();
 
   function counts(list, kind) {
