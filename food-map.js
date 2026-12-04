@@ -30,7 +30,10 @@
   let filterKey = null; // show only the spots of one map marker
   let editing = null; // spot being edited, or null for a new one
   let picked = null; // { city, lat, lng } chosen for the form
-  let rating = 0;
+  let rating = 0; // the score being picked in the form: always the score of the person using this page
+  let startRating = 0;
+  let me = null; // lulu / dengdeng: whose score this browser may set
+  const NAMES = { lulu: "噜噜", dengdeng: "噔噔" };
   let newPhotos = []; // { file, url }
   let pickingOnMap = false;
   let moreCitiesState = "waiting";
@@ -82,6 +85,14 @@
     fillStars(fills, score);
     row.append(el("small", "", formatScore(score)));
     return row;
+  }
+
+  // The two scores in short: 噜 4.3 · 噔 4.8.
+  function scoreLine(spot) {
+    return Object.keys(NAMES)
+      .filter(person => spot[`score_${person}`])
+      .map(person => `${NAMES[person].slice(0, 1)} ${formatScore(spot[`score_${person}`])}`)
+      .join(" · ");
   }
 
   async function call(path, init = {}) {
@@ -349,7 +360,13 @@
       } else thumb.append(el("i", "", "食"));
       const text = el("span", "food-item-text");
       text.append(el("b", "", spot.name), el("small", "", [spot.city, formatDate(spot.visited_on)].filter(Boolean).join(" · ")));
-      if (spot.rating) text.append(starRow(spot.rating));
+      if (spot.rating) {
+        // The stars show the average; the line after it says who gave what.
+        const row = starRow(spot.rating);
+        const line = scoreLine(spot);
+        if (line) row.append(el("em", "food-score-who", line));
+        text.append(row);
+      }
       button.append(thumb, text);
       if (spot.photos.length > 1) button.append(el("span", "food-item-count", `${spot.photos.length} 张`));
       button.addEventListener("click", () => {
@@ -372,7 +389,18 @@
     const who = { lulu: "噜噜", dengdeng: "噔噔" }[spot.created_by];
     const meta = document.getElementById("detail-meta");
     meta.replaceChildren();
-    if (spot.rating) meta.append(starRow(spot.rating));
+    const scored = Object.keys(NAMES).filter(person => spot[`score_${person}`]);
+    if (scored.length) {
+      const scores = el("span", "detail-scores");
+      Object.keys(NAMES).forEach(person => {
+        const line = el("span", "detail-score");
+        line.append(el("b", "", NAMES[person]));
+        const score = spot[`score_${person}`];
+        line.append(score ? starRow(score) : el("i", "", "还没打分"));
+        scores.append(line);
+      });
+      meta.append(scores);
+    } else if (spot.rating) meta.append(starRow(spot.rating));
     const metaText = [formatDate(spot.visited_on), who ? `${who}记的` : ""].filter(Boolean).join("　");
     if (metaText) meta.append(el("span", "", metaText));
     document.getElementById("detail-note").textContent = spot.note || "";
@@ -495,10 +523,14 @@
   fineBox.setAttribute("role", "radiogroup");
   fineBox.setAttribute("aria-label", "细调分数");
   starBox.after(fineBox);
+  const ratingLabel = starBox.parentElement.querySelector(":scope > span");
+  const ratingHint = el("small", "food-rating-hint");
+  ratingHint.hidden = true;
+  fineBox.after(ratingHint);
 
   function renderFine() {
     fineBox.replaceChildren();
-    fineBox.hidden = !rating;
+    fineBox.hidden = !rating || !me;
     if (!rating) return;
     const base = starsFor(rating);
     for (let step = -2; step <= 2; step += 1) {
@@ -550,7 +582,15 @@
     document.getElementById("food-address").value = spot ? spot.address || "" : "";
     document.getElementById("food-note").value = spot ? spot.note || "" : "";
     document.getElementById("food-date").value = spot ? spot.visited_on || "" : today();
-    setRating(spot ? spot.rating || 0 : 0);
+    // Each of us only sets our own score; the other one's is shown as a hint.
+    startRating = spot && me ? spot[`score_${me}`] || 0 : 0;
+    setRating(startRating);
+    ratingLabel.textContent = me ? `${NAMES[me]}的评分` : "评分";
+    starBox.hidden = !me;
+    const other = me && Object.keys(NAMES).find(person => person !== me);
+    const otherScore = spot && other ? spot[`score_${other}`] : null;
+    ratingHint.textContent = !me ? "没有认出你是谁，暂时不能打分。" : otherScore ? `${NAMES[other]}打了 ${formatScore(otherScore)} 分` : "";
+    ratingHint.hidden = !ratingHint.textContent;
     setPicked(spot ? { city: spot.city, lat: spot.lat, lng: spot.lng } : null);
     if (!spot) searchInput.value = "";
     renderPhotoGrid();
@@ -723,9 +763,10 @@
       lng: picked.lng,
       address: document.getElementById("food-address").value.trim(),
       note: document.getElementById("food-note").value.trim(),
-      rating: rating || null,
       visited_on: document.getElementById("food-date").value || null
     };
+    // Only my own score, and only when it was given or changed.
+    if (me && (!editing || rating !== startRating)) fields.my_score = rating || null;
     try {
       let spotId;
       if (editing) {
@@ -849,6 +890,7 @@
   async function refresh() {
     const data = await call("/api/food", { cache: "no-store" });
     spots = Array.isArray(data.spots) ? data.spots : [];
+    me = data.me || null;
     ready = true;
     if (filterKey && !spots.some(spot => groupKey(spot) === filterKey)) filterKey = null;
     setFilter(filterKey);

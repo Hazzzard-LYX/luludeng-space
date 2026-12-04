@@ -910,8 +910,10 @@ async function unhidePlace(request, env, url) {
 /* ---------- food map ---------- */
 
 // A food spot is a place we ate (name, city + optional street address, note, rating, date) with up
-// to MAX_FOOD_PHOTOS photos. Scores go from 0.1 to 5.0 in steps of 0.1 and are stored in `score`; the older
-// `stars` (half stars, migration 0007) and `rating` (whole stars) columns are only read as fallbacks (migration 0008).
+// to MAX_FOOD_PHOTOS photos. Each of us gives our own score, 0.1-5.0 in steps of 0.1 (score_lulu /
+// score_dengdeng, migration 0019); a request only ever sets the sender's own score (my_score). The older
+// shared `score` / `stars` / `rating` columns are no longer written; they are only shown for spots that
+// nobody has scored since (as `rating`, which is otherwise the average of our two scores).
 // Photos are stored in R2 under food/. The map pins spots at their city's position.
 const MAX_FOOD_NAME_LENGTH = 40;
 const MAX_FOOD_CITY_LENGTH = 50;
@@ -932,7 +934,10 @@ function readFoodFields(body) {
   const note = cleanString(body.note);
   const lat = Number(body.lat);
   const lng = Number(body.lng);
-  const rating = body.rating == null || body.rating === "" ? null : Number(body.rating);
+  // my_score: the sender's own score; absent = leave it as it is, null = clear it. Pages from before the
+  // per-person scores send `rating` instead, which is taken as the sender's score.
+  const scoreKey = Object.hasOwn(body, "my_score") ? "my_score" : Object.hasOwn(body, "rating") ? "rating" : null;
+  const rating = !scoreKey || body[scoreKey] == null || body[scoreKey] === "" ? null : Number(body[scoreKey]);
   const visitedOn = cleanString(body.visited_on);
   if (!name || name.length > MAX_FOOD_NAME_LENGTH) return { error: `店名需要 1-${MAX_FOOD_NAME_LENGTH} 个字` };
   if (!city || city.length > MAX_FOOD_CITY_LENGTH) return { error: "请选择城市" };
@@ -942,9 +947,9 @@ function readFoodFields(body) {
   if (rating !== null && !(Number.isFinite(rating) && Math.abs(rating * 10 - Math.round(rating * 10)) < 1e-6 && rating >= 0.1 && rating <= 5)) return { error: "评分需要 0.1-5.0 分，最多一位小数" };
   if (visitedOn && !/^\d{4}-\d{2}-\d{2}$/.test(visitedOn)) return { error: "日期格式无效" };
   return {
+    score: scoreKey ? { value: rating === null ? null : Math.round(rating * 10) / 10 } : null,
     spot: {
       name, city, address, note,
-      rating: rating === null ? null : Math.round(rating * 10) / 10,
       lat: Math.round(lat * 1e6) / 1e6,
       lng: wrapLongitude(lng),
       visited_on: visitedOn || null
@@ -952,10 +957,17 @@ function readFoodFields(body) {
   };
 }
 
-async function listFood(request, env, url) {
+const FOOD_SCORE_COLUMNS = { lulu: "score_lulu", dengdeng: "score_dengdeng" };
+
+async function listFood(request, env, url, user) {
   const [spots, photos] = await Promise.all([
     env.DB.prepare(`
-      SELECT id, name, city, address, lat, lng, note, COALESCE(score, stars, rating) AS rating, visited_on, created_by, created_at
+      SELECT id, name, city, address, lat, lng, note, score_lulu, score_dengdeng,
+        CASE
+          WHEN score_lulu IS NOT NULL AND score_dengdeng IS NOT NULL THEN round((score_lulu + score_dengdeng) / 2, 2)
+          ELSE COALESCE(score_lulu, score_dengdeng, score, stars, rating)
+        END AS rating,
+        visited_on, created_by, created_at
       FROM food_spots WHERE visible = 1
       ORDER BY COALESCE(visited_on, substr(created_at, 1, 10)) DESC, created_at DESC
     `).all(),
@@ -971,6 +983,7 @@ async function listFood(request, env, url) {
     bySpot.get(photo.spot_id).push({ id: photo.id, src: foodFileUrl(url, photo.object_key) });
   }
   return json(request, env, {
+    me: personOf(env, user),
     spots: (spots.results || []).map(spot => ({ ...spot, photos: bySpot.get(spot.id) || [] }))
   });
 }
@@ -982,19 +995,21 @@ async function createFood(request, env, user) {
   } catch (bodyError) {
     return jsonBodyError(request, env, bodyError);
   }
-  const { spot, error } = readFoodFields(body);
+  const { spot, score, error } = readFoodFields(body);
   if (error) return json(request, env, { error }, 400);
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
   const createdBy = personOf(env, user) || null;
+  const scores = { score_lulu: null, score_dengdeng: null };
+  if (score && createdBy) scores[FOOD_SCORE_COLUMNS[createdBy]] = score.value;
   await env.DB.prepare(`
-    INSERT INTO food_spots (id, name, city, address, lat, lng, note, score, visited_on, created_by, created_at, visible)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1)
-  `).bind(id, spot.name, spot.city, spot.address, spot.lat, spot.lng, spot.note, spot.rating, spot.visited_on, createdBy, createdAt).run();
-  return json(request, env, { ok: true, spot: { id, ...spot, created_by: createdBy, created_at: createdAt, photos: [] } }, 201);
+    INSERT INTO food_spots (id, name, city, address, lat, lng, note, score_lulu, score_dengdeng, visited_on, created_by, created_at, visible)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 1)
+  `).bind(id, spot.name, spot.city, spot.address, spot.lat, spot.lng, spot.note, scores.score_lulu, scores.score_dengdeng, spot.visited_on, createdBy, createdAt).run();
+  return json(request, env, { ok: true, spot: { id, ...spot, ...scores, created_by: createdBy, created_at: createdAt, photos: [] } }, 201);
 }
 
-async function updateFood(request, env) {
+async function updateFood(request, env, user) {
   let body;
   try {
     body = await readJsonBody(request);
@@ -1003,13 +1018,17 @@ async function updateFood(request, env) {
   }
   const id = cleanString(body.id);
   if (!id || id.length > 128) return json(request, env, { error: "缺少有效的美食 id" }, 400);
-  const { spot, error } = readFoodFields(body);
+  const { spot, score, error } = readFoodFields(body);
   if (error) return json(request, env, { error }, 400);
+  const me = personOf(env, user);
+  if (score && !me) return json(request, env, { error: "没有认出你是噜噜还是噔噔，不能打分" }, 403);
   const result = await env.DB.prepare(`
-    UPDATE food_spots SET name = ?2, city = ?3, address = ?4, lat = ?5, lng = ?6, note = ?7, score = ?8, stars = NULL, rating = NULL, visited_on = ?9
+    UPDATE food_spots SET name = ?2, city = ?3, address = ?4, lat = ?5, lng = ?6, note = ?7, visited_on = ?8
     WHERE id = ?1 AND visible = 1
-  `).bind(id, spot.name, spot.city, spot.address, spot.lat, spot.lng, spot.note, spot.rating, spot.visited_on).run();
+  `).bind(id, spot.name, spot.city, spot.address, spot.lat, spot.lng, spot.note, spot.visited_on).run();
   if (!result.meta?.changes) return json(request, env, { error: "没有找到这家店" }, 404);
+  // Only the sender's own score column, chosen from a fixed list.
+  if (score) await env.DB.prepare(`UPDATE food_spots SET ${FOOD_SCORE_COLUMNS[me]} = ?2 WHERE id = ?1 AND visible = 1`).bind(id, score.value).run();
   return json(request, env, { ok: true });
 }
 
@@ -1824,14 +1843,14 @@ async function route(request, env, url, user, ctx) {
   }
 
   if (pathname === FOOD_PATH) {
-    if (method === "GET") return listFood(request, env, url);
+    if (method === "GET") return listFood(request, env, url, user);
     if (method === "POST") return createFood(request, env, user);
     if (method === "DELETE") return deleteFood(request, env, url);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 
   if (pathname === FOOD_UPDATE_PATH) {
-    if (method === "POST") return updateFood(request, env);
+    if (method === "POST") return updateFood(request, env, user);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 
