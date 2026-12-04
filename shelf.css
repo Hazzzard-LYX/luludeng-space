@@ -136,3 +136,49 @@ html{scroll-behavior:smooth}
 .shelf-month-summary{flex:1;line-height:1.5}
 .shelf-months .shelf-hint{margin:0}
 .shelf-month-foot .shelf-link[hidden]{display:none}
+
+/* Wooden cabinets: a walnut frame, an oak back panel (grain + board seams) and thick planks.
+   Titles under the covers sit on little paper tags so they stay readable on the wood. */
+.shelf-page{--oak:#c99a68;--oak-light:#d8ae7e;--oak-dark:#b4824f;--walnut:#6b4126;--walnut-dark:#4a2b17}
+.shelf-hero{background:
+  repeating-linear-gradient(178deg,#ffffff0d 0 2px,transparent 2px 11px),
+  repeating-linear-gradient(181deg,#5e3b2210 0 1px,transparent 1px 7px),
+  linear-gradient(160deg,var(--oak-light),var(--oak) 60%,var(--oak-dark));
+  border:0;box-shadow:inset 0 0 0 10px var(--walnut),inset 0 0 0 11px #ffffff22,0 18px 40px #5e3b2230}
+.shelf-hero .shelf-kicker{color:#fff3e0cc}
+.shelf-hero h1{color:#fffaf2;text-shadow:0 2px 0 #5e3b2255}
+.shelf-hero p{color:#fff3e3}
+.shelf-jump a{background:#fffaf2e8;border-color:transparent}
+
+.shelf-section{border:0;background:
+  repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#5e3b221f calc(25% - 2px) 25%),
+  repeating-linear-gradient(92deg,#ffffff0f 0 2px,transparent 2px 13px),
+  repeating-linear-gradient(88deg,#5e3b2212 0 1px,transparent 1px 6px),
+  linear-gradient(180deg,var(--oak-light),var(--oak) 45%,var(--oak-dark));
+  box-shadow:inset 0 0 0 12px var(--walnut),inset 0 0 0 13px #ffffff26,inset 0 18px 26px -8px #3b2e2555,0 16px 36px #3b2e2533;
+  padding:30px 32px 34px}
+.shelf-head small{color:#fff3e0cc}
+.shelf-head h2{color:#fffaf2;text-shadow:0 2px 0 #5e3b2255}
+.shelf-count{color:#fff3e3}
+.shelf-add{background:var(--walnut);box-shadow:0 6px 14px #3b2e2540}
+.shelf-add:hover{background:var(--walnut-dark)}
+.shelf-filters button{background:#fffaf2d9;border-color:transparent}
+.shelf-filters button.active{background:var(--walnut);border-color:var(--walnut)}
+.shelf-empty{color:#fff3e3}
+
+.shelf-rack{background:repeating-linear-gradient(180deg,
+  transparent 0 calc(var(--row) - 24px),
+  #3b2e2533 calc(var(--row) - 24px) calc(var(--row) - 20px),
+  #e2bb8a calc(var(--row) - 20px) calc(var(--row) - 17px),
+  #8a5a36 calc(var(--row) - 17px) calc(var(--row) - 8px),
+  var(--walnut-dark) calc(var(--row) - 8px) calc(var(--row) - 4px),
+  #3b2e2540 calc(var(--row) - 4px) var(--row))}
+.shelf-item{height:calc(var(--row) - 20px)}
+.shelf-label{padding:4px 6px 5px;background:#fffaf2ee;box-shadow:0 2px 5px #3b2e2533;box-sizing:border-box}
+.shelf-label .shelf-date{color:#a8927e}
+
+@media(max-width:760px){
+  .shelf-section{padding:22px 16px 26px;box-shadow:inset 0 0 0 8px var(--walnut),inset 0 0 0 9px #ffffff26,inset 0 14px 20px -8px #3b2e2555,0 12px 28px #3b2e2533}
+  .shelf-hero{box-shadow:inset 0 0 0 8px var(--walnut),inset 0 0 0 9px #ffffff22,0 12px 28px #5e3b2230}
+}
+.shelf-hero p,.shelf-hero .shelf-kicker,.shelf-head small,.shelf-count,.shelf-empty{text-shadow:0 1px 2px #4a2b17aa}
