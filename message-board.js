@@ -207,7 +207,7 @@ function renderHome() {
   const ordered = orderedMessages();
   renderHomeNote(ordered);
   if (!ordered.length) {
-    readSummary.textContent = "还没有写过留言";
+    readSummary.textContent = loadState === "failed" ? `${emptyText()}，点这里再试一次` : emptyText();
     return;
   }
   readSummary.textContent = `共 ${ordered.length} 篇 · 最近一篇 ${formatDate(ordered[ordered.length - 1].createdAt)}`;
@@ -220,9 +220,9 @@ function renderHomeNote(ordered) {
   const latest = document.getElementById("home-board-latest");
   if (!count || !date || !latest) return;
   if (!ordered.length) {
-    count.textContent = "还没有写过留言";
+    count.textContent = emptyText();
     date.textContent = "";
-    latest.textContent = "下一页，留给我们";
+    latest.textContent = loadState === "ok" ? "下一页，留给我们" : loadState === "failed" ? "点开再试一次" : "";
     return;
   }
   const last = ordered[ordered.length - 1];
@@ -235,7 +235,14 @@ function renderToc() {
   tocList.innerHTML = "";
   const ordered = orderedMessages();
   if (!ordered.length) {
-    tocList.append(element("li", "toc-empty", "还没有写过留言，下一页留给我们。"));
+    const note = element("li", "toc-empty", loadState === "ok" ? "还没有写过留言，下一页留给我们。" : emptyText());
+    if (loadState === "failed") {
+      const retry = element("button", "toc-retry", "再试一次");
+      retry.type = "button";
+      retry.addEventListener("click", loadMessages);
+      note.append(retry);
+    }
+    tocList.append(note);
     return;
   }
   ordered.forEach((message, index) => {
@@ -368,6 +375,7 @@ function setOpen(open) {
   board.setAttribute("aria-hidden", String(!open));
   boardTab.setAttribute("aria-expanded", String(open));
   if (open) {
+    refreshIfNeeded();
     messageForm.classList.remove("compose-in", "compose-out");
     showHome();
   }
@@ -511,20 +519,75 @@ function finishCompose(saved) {
 
 /* ---------- data ---------- */
 
-async function loadMessages() {
-  try {
-    const response = await window.LULU_API.request(messagesApiUrl, { cache: "no-store" });
-    if (response.ok) {
-      const result = await response.json();
-      messages = (Array.isArray(result.messages) ? result.messages : []).map(normalizeMessage).filter(message => message.id && message.text);
-      refreshViews();
-      return true;
-    }
-  } catch {}
+// "loading" | "ok" | "failed". A failed load must never look like an empty notebook.
+let loadState = "loading";
+let loadProblem = "";
+let loadingNow = null;
+let loadedAt = 0;
+const LOAD_ATTEMPTS = 3;
+const LOAD_TIMEOUT_MS = 15000;
 
-  messages = (Array.isArray(window.LULU_MESSAGES) ? window.LULU_MESSAGES : []).map(normalizeMessage).filter(message => message.id && message.text);
+async function fetchMessages() {
+  let timer;
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("连接超时")), LOAD_TIMEOUT_MS); });
+  try {
+    const response = await Promise.race([window.LULU_API.request(messagesApiUrl, { cache: "no-store" }), timeout]);
+    if (!response.ok) throw new Error(`错误 ${response.status}`);
+    const result = await Promise.race([response.json(), timeout]);
+    if (!Array.isArray(result.messages)) throw new Error("返回内容不对");
+    return result.messages;
+  } catch (error) {
+    if (navigator.onLine === false) throw new Error("没有联网");
+    throw error instanceof TypeError ? new Error("网络连接失败") : error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Phone networks drop requests now and then: try a few times, then say so and offer another try.
+function loadMessages() {
+  if (!loadingNow) loadingNow = loadWithRetries().finally(() => { loadingNow = null; });
+  return loadingNow;
+}
+
+async function loadWithRetries() {
+  if (loadState === "failed") {
+    loadState = "loading";
+    refreshViews();
+  }
+  for (let attempt = 1; attempt <= LOAD_ATTEMPTS; attempt += 1) {
+    try {
+      const before = loadState === "ok" ? JSON.stringify(messages) : null;
+      messages = (await fetchMessages()).map(normalizeMessage).filter(message => message.id && message.text);
+      loadState = "ok";
+      loadProblem = "";
+      loadedAt = Date.now();
+      if (JSON.stringify(messages) !== before) refreshViews();
+      return true;
+    } catch (error) {
+      loadProblem = error.message;
+      if (attempt < LOAD_ATTEMPTS) await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+    }
+  }
+  // Messages loaded earlier stay on screen.
+  loadState = messages.length ? "ok" : "failed";
   refreshViews();
   return false;
+}
+
+// What to show while there are no messages on screen.
+function emptyText() {
+  if (loadState === "loading") return "正在翻开笔记本……";
+  if (loadState === "failed") return `留言没有加载出来（${loadProblem}）`;
+  return "还没有写过留言";
+}
+
+// Opening the board or coming back to the page picks up new messages. Never while writing: an expired
+// login leads to the login page, which would lose the draft.
+function refreshIfNeeded() {
+  if (view === "compose") return;
+  if (loadState === "ok" && Date.now() - loadedAt < 30000) return;
+  loadMessages();
 }
 
 function refreshViews() {
@@ -553,7 +616,10 @@ bindComposeTextarea(messageText);
 boardTab.addEventListener("click", () => setOpen(!board.classList.contains("open")));
 closeButton.addEventListener("click", () => setOpen(false));
 writeOption.addEventListener("click", beginCompose);
-readOption.addEventListener("click", showToc);
+readOption.addEventListener("click", () => {
+  if (loadState === "failed") loadMessages();
+  showToc();
+});
 tocBack.addEventListener("click", showHome);
 readingBack.addEventListener("click", showToc);
 readingWrite.addEventListener("click", beginCompose);
@@ -614,6 +680,7 @@ messageForm.addEventListener("submit", async event => {
     const result = await window.LULU_API.readJson(response);
     if (!response.ok) throw new Error(result.error || "保存失败");
 
+    await loadingNow; // a load that began before this message was saved would miss it
     const refreshed = await loadMessages();
     if (!refreshed) messages.push(normalizeMessage(result.message));
     titleInput.value = "";
@@ -626,6 +693,10 @@ messageForm.addEventListener("submit", async event => {
     button.disabled = false;
   }
 });
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfNeeded(); });
+window.addEventListener("online", refreshIfNeeded);
+window.addEventListener("pageshow", event => { if (event.persisted) refreshIfNeeded(); });
 
 setView("home");
 loadMessages();

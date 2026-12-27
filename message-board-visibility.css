@@ -764,3 +764,15 @@
 .notebook.composing .compose-text-page.ime-composing {
   overflow-y: auto;
 }
+
+.toc-retry {
+  display: block;
+  margin-top: 14px;
+  padding: 8px 18px;
+  border: 1px solid #607356;
+  border-radius: 999px;
+  background: transparent;
+  color: #40523d;
+  font: 600 15px "KaiTi", "STKaiti", cursive;
+  cursor: pointer;
+}
