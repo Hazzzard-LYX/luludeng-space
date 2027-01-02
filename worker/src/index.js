@@ -1786,6 +1786,7 @@ async function resetLayout(request, env, url) {
 // under home/. DELETE goes back to the built-in photo in matcha green.
 const HOME_THEME_PAGE = "home-theme";
 const HOME_STYLES = new Set(["matcha", "editorial", "album", "noir", "blush"]);
+const HOME_CLOCK_FONTS = new Set(["auto", "classic", "magazine", "thin", "bold", "round", "hand", "script", "typewriter"]);
 const HOME_PHOTO_KEY = /^home\/[0-9a-f-]{36}\.(jpg|png|webp|gif|avif)$/;
 const HOME_SHADE_MAP = /^[0-9a-f]{1152}$/; // 24 × 24 brightness samples of the photo, two hex digits each
 const MAX_HOME_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -1793,7 +1794,7 @@ const MAX_HOME_PHOTO_BYTES = 10 * 1024 * 1024;
 function publicHomeTheme(url, theme) {
   if (!theme) return null;
   const photo = theme.photo ? `${url.origin}${HOME_THEME_FILE_PREFIX}${theme.photo}` : null;
-  return { style: theme.style, photo_key: theme.photo || null, photo, focus: theme.focus, blur: theme.blur, veil: theme.veil, shade: theme.shade };
+  return { style: theme.style, photo_key: theme.photo || null, photo, focus: theme.focus, blur: theme.blur, veil: theme.veil, shade: theme.shade, clock: theme.clock };
 }
 
 async function readHomeTheme(env) {
@@ -1808,9 +1809,10 @@ async function getHomeTheme(request, env, url) {
   return json(request, env, { ...saved, theme: publicHomeTheme(url, saved.theme) });
 }
 
-// { style, photo_key, focus: [x, y], blur, veil, shade } — focus is the point of the photo (in %) that stays in
+// { style, photo_key, focus: [x, y], blur, veil, shade, clock } — focus is the point of the photo (in %) that stays in
 // view when the screen crops it; blur and veil are steps 0-2; shade ({ ratio, map }) says how bright each part of
-// the photo is, so the page can choose dark or light text over it without reading the picture.
+// the photo is, so the page can choose dark or light text over it without reading the picture; clock
+// ({ font, color: "#rrggbb" or null }) is the day counter's own look and may be left out.
 async function saveHomeTheme(request, env, url, user) {
   let body;
   try {
@@ -1830,10 +1832,15 @@ async function saveHomeTheme(request, env, url, user) {
     || !(ratio >= 0.05 && ratio <= 20) || !HOME_SHADE_MAP.test(map)) {
     return json(request, env, { error: "底片设置无效" }, 400);
   }
+  const font = body.clock?.font == null ? "auto" : cleanString(body.clock.font);
+  const color = body.clock?.color == null ? null : cleanString(body.clock.color).toLowerCase();
+  if (!HOME_CLOCK_FONTS.has(font) || (color !== null && !/^#[0-9a-f]{6}$/.test(color))) {
+    return json(request, env, { error: "倒计时的字体或颜色无效" }, 400);
+  }
   if (photo !== null && (!HOME_PHOTO_KEY.test(photo) || !(await env.PHOTOS.head(photo)))) {
     return json(request, env, { error: "没有找到这张底片，请重新选一次" }, 400);
   }
-  const theme = { version: 1, style, photo, focus: focus.map(value => Math.round(value * 10) / 10), blur, veil, shade: { ratio: Math.round(ratio * 1000) / 1000, map } };
+  const theme = { version: 1, style, photo, focus: focus.map(value => Math.round(value * 10) / 10), blur, veil, shade: { ratio: Math.round(ratio * 1000) / 1000, map }, clock: { font, color } };
   await env.DB.prepare(`
     INSERT INTO site_layouts (page, layout, updated_by, updated_at) VALUES (?1, ?2, ?3, ?4)
     ON CONFLICT(page) DO UPDATE SET layout = excluded.layout, updated_by = excluded.updated_by, updated_at = excluded.updated_at

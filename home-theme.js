@@ -11,12 +11,15 @@
 // Text over the photo: `shade` holds how bright each part of the photo is (24 × 24 samples). From it and from
 // where the day counter sits on this screen, readability() picks dark or light text and how strong the soft wash
 // behind it must be — like a phone's lock screen — so the counter can be read on any photo.
+//
+// 倒计时: `clock` is { font, color } — one of FONTS and a "#rrggbb", or "auto" / null to follow the style. A chosen
+// colour goes on the numbers as it is; the small words next to them use a darker or lighter shade of it.
 (function () {
   const body = document.body;
   if (!body.classList.contains("matcha-home")) return;
   const CACHE_KEY = "lulu-dengdeng-home-theme";
   const DEFAULT_PHOTO = "assets/home/home-bg.jpg";
-  const DEFAULT = { style: "matcha", photo_key: null, photo: null, focus: [50, 38], blur: 2, veil: 1 };
+  const DEFAULT = { style: "matcha", photo_key: null, photo: null, focus: [50, 38], blur: 2, veil: 1, clock: { font: "auto", color: null } };
   const BLUR = ["0px", "3px", "9px"];
   // 底片 更明显 / 适中 / 更淡: contrast to aim for (a bit above 3, 4.5 and 7, because the samples miss small
   // highlights), and a faint wash over the whole photo
@@ -32,12 +35,27 @@
     blush: ["樱粉", "#a8475e", "#f4dfdb", "#96394f"]
   };
 
+  // Number fonts: name, family, weight, size next to the normal one, letter spacing. They come from Google Fonts
+  // like the rest of the site's, cut down to the ten digits (a few KB each), and only the one in use is loaded.
+  const FONTS = {
+    auto: ["跟随风格"],
+    classic: ["典雅", "Cormorant Garamond", 500, 1, "-.055em"],
+    magazine: ["杂志", "Bodoni Moda", 600, 0.78, "-.03em"],
+    thin: ["纤细", "Jost", 300, 0.82, "-.03em"],
+    bold: ["粗黑", "Archivo", 800, 0.76, "-.05em"],
+    round: ["圆润", "Fredoka", 500, 0.82, "-.01em"],
+    hand: ["手写", "Caveat", 600, 1.06, "0"],
+    script: ["花体", "Dancing Script", 600, 0.9, "0"],
+    typewriter: ["打字机", "Special Elite", 400, 0.8, "-.04em"]
+  };
+  const COLORS = [["墨绿", "#2f4a2c"], ["藏青", "#1f3a5f"], ["酒红", "#7a2533"], ["黑", "#1f201c"], ["玫粉", "#d9577a"], ["橘", "#d9722e"], ["金", "#d6b47a"], ["奶白", "#fbf6ea"]];
+
   // Brightness (0-1) of each style's own text and wash, and what its photo filter does to brightness.
   const INKS = {
     matcha: { ink: 0.26, wash: 0.96, tone: 1.04 },
     editorial: { ink: 0.19, wash: 0.94, tone: 0.99 },
     album: { ink: 0.22, wash: 0.93, tone: 1 },
-    noir: { ink: null, wash: null, tone: 0.66 }, // always light text
+    noir: { ink: 0.18, wash: 0.96, tone: 0.66, light: true }, // light text, unless a dark 倒计时 colour was picked
     blush: { ink: 0.24, wash: 0.96, tone: 1.05 }
   };
   const LIGHT_INK = 0.93, DARK_WASH = 0.07;
@@ -54,12 +72,14 @@
   }
 
   const isDefault = theme => !theme || (theme.style === DEFAULT.style && !theme.photo
-    && String(theme.focus) === String(DEFAULT.focus) && theme.blur === DEFAULT.blur && theme.veil === DEFAULT.veil);
+    && String(theme.focus) === String(DEFAULT.focus) && theme.blur === DEFAULT.blur && theme.veil === DEFAULT.veil
+    && !theme.clock?.color); // another number font alone leaves the rest of the built-in page as it is
 
   /* ---------- readable text on any photo ---------- */
 
   const linear = value => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-  const contrast = (a, b) => (Math.max(linear(a), linear(b)) + 0.05) / (Math.min(linear(a), linear(b)) + 0.05);
+  // How much brighter a is than b (below 1 when it is darker).
+  const ratioOf = (a, b) => (linear(a) + 0.05) / (linear(b) + 0.05);
 
   // The darkest and brightest spots of the photo inside a box given in fractions of the screen.
   function shadesIn(theme, box) {
@@ -77,12 +97,15 @@
     return [values[Math.floor((values.length - 1) * 0.03)], values[Math.ceil((values.length - 1) * 0.97)]];
   }
 
-  // The thinnest wash that gives the text enough contrast, in steps of 4%.
+  // The thinnest wash that gives the text enough contrast, in steps of 4%. A pale wash (wash > 0.5) is for text
+  // darker than the photo, a dark one for lighter text. 1 means no wash is enough for this ink.
+  const MAX_WASH = 0.9;
   function washFor(spot, ink, wash, goal) {
-    for (let strength = 0; strength < 0.9; strength += 0.04) {
-      if (contrast(strength * wash + (1 - strength) * spot, ink) >= goal) return strength;
+    for (let strength = 0; strength <= MAX_WASH; strength += 0.04) {
+      const behind = strength * wash + (1 - strength) * spot;
+      if ((wash > 0.5 ? ratioOf(behind, ink) : ratioOf(ink, behind)) >= goal) return strength;
     }
-    return 0.9;
+    return 1;
   }
 
   // Where the counter is on this screen; before the page is drawn, where it normally is.
@@ -100,13 +123,41 @@
   }
 
   function readability(theme) {
-    const goal = CONTRAST[theme.veil], { ink, wash } = INKS[theme.style];
+    const goal = CONTRAST[theme.veil], { ink, wash, light: alwaysLight } = INKS[theme.style];
     const areas = [counterBox(), { left: 0.05, right: phone.matches ? 0.6 : 0.82, top: 0.02, bottom: 0.08 }].map(box => shadesIn(theme, box));
     const light = areas.map(([, bright]) => washFor(bright, LIGHT_INK, DARK_WASH, goal));
-    if (ink === null) return { dark: true, wash: light };
     const own = areas.map(([dim]) => washFor(dim, ink, wash, goal));
+    if (theme.clock?.color) {
+      // The header sits right above the counter, so its text goes with the counter's wash.
+      const clock = clockColors(theme);
+      return { dark: clock.dark, wash: [clock.strength, (clock.dark ? light : own)[1]], clock };
+    }
     // Keep the style's own colours unless light text needs clearly less help.
-    return light[0] + 0.12 < own[0] ? { dark: true, wash: light } : { dark: false, wash: own };
+    return alwaysLight || light[0] + 0.12 < own[0] ? { dark: true, wash: light } : { dark: false, wash: own };
+  }
+
+  const PALE_WASH = { matcha: "247 246 236", editorial: "241 239 233", album: "247 237 220", noir: "247 246 236", blush: "254 244 240" };
+  const NUMBER_CONTRAST = [2.6, 3.4, 4.5]; // big numbers need less than small text
+
+  const rgbOf = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+  // The grey that is as bright as a colour, so it can be compared with the photo's samples.
+  function greyOf(rgb) {
+    const light = rgb.reduce((sum, value, index) => sum + linear(value / 255) * [0.2126, 0.7152, 0.0722][index], 0);
+    return light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055;
+  }
+
+  // A hand-picked colour: try it on a pale and on a dark wash and take the one that hides less of the photo.
+  function clockColors(theme) {
+    const ink = rgbOf(theme.clock.color), [dim, bright] = shadesIn(theme, counterBox());
+    return [[dim, 0.96, 0, PALE_WASH[theme.style]], [bright, DARK_WASH, 255, theme.style === "noir" ? "12 15 22" : "17 19 17"]].map(([spot, wash, end, washColor]) => {
+      const pale = wash > 0.5;
+      let small = ink; // for the small words: the same colour, moved towards black or white until it is easy to read
+      for (let mix = 0; mix <= 0.9 && (pale ? ratioOf(wash, greyOf(small)) : ratioOf(greyOf(small), wash)) < 9; mix += 0.1) {
+        small = ink.map(value => Math.round(value + (end - value) * mix));
+      }
+      const strength = Math.max(washFor(spot, greyOf(ink), wash, NUMBER_CONTRAST[theme.veil]), washFor(spot, greyOf(small), wash, CONTRAST[theme.veil]));
+      return { strength, dark: !pale, washColor, small: `rgb(${small.join(" ")})` };
+    }).sort((a, b) => a.strength - b.strength)[0];
   }
 
   let shown = null; // the look on the page right now
@@ -115,9 +166,24 @@
     const read = shown && readability(shown);
     body.classList.toggle("photo-dark", Boolean(read && read.dark));
     ["--wash-clock", "--wash-top"].forEach((name, index) => {
-      if (read) body.style.setProperty(name, read.wash[index].toFixed(2));
+      if (read) body.style.setProperty(name, Math.min(MAX_WASH, read.wash[index]).toFixed(2));
       else body.style.removeProperty(name);
     });
+    const own = read && read.clock;
+    body.classList.toggle("clock-colored", Boolean(own));
+    body.classList.toggle("clock-pale", Boolean(own && !own.dark));
+    Object.entries({ "--clock-ink": own && shown.clock.color, "--clock-text": own && own.small, "--clock-wash": own && own.washColor })
+      .forEach(([name, value]) => (value ? body.style.setProperty(name, value) : body.style.removeProperty(name)));
+  }
+
+  function loadFont(key) {
+    const [, family, weight] = FONTS[key];
+    if (!family || key === "classic" || document.getElementById(`clock-font-${key}`)) return;
+    const link = document.createElement("link");
+    link.id = `clock-font-${key}`;
+    link.rel = "stylesheet";
+    link.href = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}${weight === 400 ? "" : `:wght@${weight}`}&text=0123456789&display=swap`;
+    document.head.append(link);
   }
 
   function apply(theme) {
@@ -131,6 +197,14 @@
     set("--home-focus", on ? `${theme.focus[0]}% ${theme.focus[1]}%` : "");
     set("--home-blur", on ? BLUR[theme.blur] : "");
     set("--wash-base", on ? String(BASE_WASH[theme.veil]) : "");
+    const fontKey = theme && Object.hasOwn(FONTS, theme.clock?.font) ? theme.clock.font : "auto";
+    const [, family, weight, scale, spacing] = FONTS[fontKey];
+    loadFont(fontKey);
+    body.classList.toggle("clock-font", Boolean(family));
+    set("--clock-font", family ? `"${family}"` : "");
+    set("--clock-weight", family ? String(weight) : "");
+    set("--clock-scale", family ? String(scale) : "");
+    set("--clock-spacing", family ? spacing : "");
     shown = on ? theme : null;
     fitText();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", STYLES[style][1]);
@@ -144,6 +218,7 @@
   window.addEventListener("resize", queueFit);
   window.addEventListener("home-layout", queueFit); // 排版 moved the counter
   window.addEventListener("load", queueFit);
+  document.fonts?.addEventListener?.("loadingdone", queueFit); // another font, another size
 
   document.addEventListener("DOMContentLoaded", () => {
     const api = window.LULU_API;
@@ -158,7 +233,7 @@
     toggle.type = "button";
     toggle.className = "theme-toggle";
     toggle.textContent = "◐ 换装";
-    toggle.title = "更换首页的底片和风格";
+    toggle.title = "更换首页的底片、风格和倒计时";
     toggle.setAttribute("aria-expanded", "false");
 
     const panel = document.createElement("section");
@@ -179,12 +254,15 @@
         <p class="theme-hint">点左边的小图，选出一定要露出来的位置，比如脸。</p>
         <input type="file" accept="image/*" hidden>
         <div class="theme-wall" hidden></div>
-        <h3>风格</h3>
-        <div class="theme-styles"></div>
         <div class="theme-steps">
           <span>清晰度</span><div data-step="blur"><button type="button" data-value="0">清晰</button><button type="button" data-value="1">微糊</button><button type="button" data-value="2">朦胧</button></div>
           <span>底片</span><div data-step="veil"><button type="button" data-value="0">更明显</button><button type="button" data-value="1">适中</button><button type="button" data-value="2">更淡</button></div>
         </div>
+        <h3>风格</h3>
+        <div class="theme-styles"></div>
+        <h3>倒计时</h3>
+        <div class="theme-fonts" role="group" aria-label="倒计时的字体"></div>
+        <div class="theme-colors" role="group" aria-label="倒计时的颜色"></div>
       </div>
       <p class="theme-status" role="status" aria-live="polite"></p>
       <div class="theme-actions">
@@ -215,6 +293,38 @@
       $(".theme-styles").append(choice);
     });
 
+    Object.entries(FONTS).forEach(([key, [name, family, weight, scale]]) => {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.dataset.font = key;
+      const sample = document.createElement("span");
+      sample.textContent = key === "auto" ? "Aa" : "520";
+      if (family) sample.style.cssText = `font-family:"${family}";font-weight:${weight};font-size:${Math.round(29 * scale)}px`;
+      choice.append(sample, name);
+      choice.addEventListener("click", () => { draft.clock = { ...draft.clock, font: key }; show(); });
+      $(".theme-fonts").append(choice);
+    });
+
+    const colorRow = $(".theme-colors");
+    function setColor(color) { draft.clock = { ...draft.clock, color }; show(); }
+    [["自动", null], ...COLORS].forEach(([name, color]) => {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.dataset.color = color || "auto";
+      choice.title = name;
+      choice.setAttribute("aria-label", color ? `倒计时用${name}色`.replace("色色", "色") : "倒计时颜色自动");
+      if (color) choice.style.background = color;
+      else choice.textContent = "自动";
+      choice.addEventListener("click", () => setColor(color));
+      colorRow.append(choice);
+    });
+    const ownColor = document.createElement("label");
+    ownColor.title = "自选颜色";
+    ownColor.innerHTML = '<input type="color" value="#8a5cc2" aria-label="自选倒计时颜色">';
+    const colorInput = ownColor.firstElementChild;
+    colorInput.addEventListener("input", () => setColor(colorInput.value.toLowerCase()));
+    colorRow.append(ownColor);
+
     function placeDot() {
       if (!focusImage.naturalWidth) return;
       focusDot.style.left = `${focusImage.offsetLeft + focusImage.offsetWidth * draft.focus[0] / 100}px`;
@@ -228,6 +338,11 @@
         choice.setAttribute("aria-pressed", String(draft[row.dataset.step] === Number(choice.dataset.value)));
       }));
       panel.querySelectorAll("[data-style]").forEach(choice => choice.setAttribute("aria-pressed", String(choice.dataset.style === draft.style)));
+      panel.querySelectorAll("[data-font]").forEach(choice => choice.setAttribute("aria-pressed", String(choice.dataset.font === draft.clock.font)));
+      const preset = COLORS.some(([, color]) => color === draft.clock.color);
+      colorRow.querySelectorAll("[data-color]").forEach(choice => choice.setAttribute("aria-pressed", String(choice.dataset.color === (draft.clock.color || "auto"))));
+      ownColor.classList.toggle("chosen", Boolean(draft.clock.color) && !preset);
+      if (draft.clock.color && !preset) colorInput.value = draft.clock.color;
       button("original").hidden = !draft.photo;
       const src = draft.photo || DEFAULT_PHOTO;
       if (focusImage.getAttribute("src") !== src) focusImage.src = src;
@@ -243,7 +358,9 @@
       }
       if (draft) return;
       draft = { ...(saved || DEFAULT), focus: [...(saved || DEFAULT).focus] };
+      draft.clock = { ...DEFAULT.clock, ...draft.clock };
       if (!draft.photo) draft.shade = defaultShade;
+      Object.keys(FONTS).forEach(loadFont); // for the samples
       body.classList.add("theme-open");
       panel.hidden = false;
       toggle.setAttribute("aria-expanded", "true");
@@ -430,8 +547,8 @@
           draft.blob = null; // if the next step fails, saving again doesn't upload it twice
         }
         say("正在保存…");
-        const { style, photo_key, focus, blur, veil, shade } = draft;
-        const result = await send("/api/home-theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ style, photo_key, focus, blur, veil, shade }) }, "没有保存成功，请稍后再试");
+        const { style, photo_key, focus, blur, veil, shade, clock } = draft;
+        const result = await send("/api/home-theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ style, photo_key, focus, blur, veil, shade, clock }) }, "没有保存成功，请稍后再试");
         saved = result.theme;
         writeCache(saved);
         // Keep showing the local copy until the stored one has loaded, so the background doesn't blink.
