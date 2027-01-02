@@ -13,11 +13,19 @@
 
   const stage = document.getElementById("food-map-stage");
   const modeLabel = document.getElementById("map-mode");
+  function showMode(text, error = false) {
+    modeLabel.classList.toggle("is-error", error);
+    modeLabel.textContent = text;
+  }
   const listEl = document.getElementById("food-list");
   const detail = document.getElementById("food-detail");
   const formDialog = document.getElementById("food-form-dialog");
   const form = document.getElementById("food-form");
   const formStatus = document.getElementById("food-form-status");
+  function showFormStatus(text, error = false) {
+    formStatus.classList.toggle("is-error", error);
+    formStatus.textContent = text;
+  }
   const searchBox = document.querySelector(".food-city-search");
   const searchInput = document.getElementById("city-search-input");
   const searchResults = document.getElementById("city-results");
@@ -188,6 +196,19 @@
   map.createPane("china").style.zIndex = 250;
   map.createPane("cities").style.zIndex = 350;
   const canvas = L.canvas({ padding: 0.4 });
+  let colors = window.LULU_THEME.mapColors();
+  let land, provinces;
+  const landStyle = () => ({ color: colors.border, weight: 0.7, fillColor: colors.land, fillOpacity: 1 });
+  const provinceStyle = feature => /Line/.test(feature.geometry.type)
+    ? { color: colors.boundary, weight: 1, fill: false }
+    : { color: colors.province, weight: 0.8, fillColor: colors.china, fillOpacity: 1 };
+
+  window.addEventListener("stylechange", () => {
+    colors = window.LULU_THEME.mapColors();
+    land?.setStyle(landStyle);
+    provinces?.setStyle(provinceStyle);
+    drawCities();
+  });
 
   function unwrapRing(ring) {
     let offset = 0;
@@ -218,19 +239,17 @@
       const replacedByChina = new Set(["156", "158", "344", "446"]);
       const countries = topojson.feature(world, world.objects.countries);
       countries.features = countries.features.filter(feature => !replacedByChina.has(String(feature.id))).map(unwrapDateLine);
-      L.geoJSON(countries, { pane: "land", renderer: canvas, interactive: false, style: { color: "#b7c4aa", weight: 0.7, fillColor: "#f4f2e6", fillOpacity: 1 } }).addTo(map);
-      L.geoJSON(china, {
+      land = L.geoJSON(countries, { pane: "land", renderer: canvas, interactive: false, style: landStyle }).addTo(map);
+      provinces = L.geoJSON(china, {
         pane: "china", renderer: canvas, interactive: false,
-        style: feature => /Line/.test(feature.geometry.type)
-          ? { color: "#9caf8e", weight: 1, fill: false }
-          : { color: "#a7b99a", weight: 0.8, fillColor: "#eef2e1", fillOpacity: 1 }
+        style: provinceStyle
       }).addTo(map);
     } catch (error) {
       console.error("map data failed to load", error);
-      modeLabel.textContent = "地图轮廓加载失败，美食记录仍可使用";
+      showMode("地图轮廓加载失败，美食记录仍可使用", true);
       return;
     }
-    if (!pickingOnMap) modeLabel.textContent = "点击地图上的美食，看看我们吃过什么";
+    if (!pickingOnMap) showMode("点击地图上的美食，看看我们吃过什么");
   }
 
   const cityLayer = L.layerGroup().addTo(map);
@@ -258,8 +277,8 @@
       if (placed.some(other => point.x < other.x + other.width && other.x < point.x + width && Math.abs(point.y - other.y) < 15)) continue;
       placed.push({ x: point.x, y: point.y, width });
       const dot = L.circleMarker([city.lat, city.lng], {
-        pane: "cities", renderer: canvas, radius: city.r === 1 ? 3.2 : 2.4, color: "#f8f6ec", weight: 1,
-        fillColor: city.r === 1 ? "#5f7653" : "#8a9d7d", fillOpacity: 1, interactive: false
+        pane: "cities", renderer: canvas, radius: city.r === 1 ? 3.2 : 2.4, color: colors.ring, weight: 1,
+        fillColor: city.r === 1 ? colors.city : colors.town, fillOpacity: 1, interactive: false
       });
       dot.bindTooltip(city.n, { permanent: true, direction: "right", offset: [5, 0], className: `city-label rank-${city.r}`, interactive: false });
       cityLayer.addLayer(dot);
@@ -448,7 +467,7 @@
       await call(`/api/food?id=${encodeURIComponent(spot.id)}`, { method: "DELETE" });
       detail.close();
       await refresh();
-      modeLabel.textContent = `已删除 ${spot.name}`;
+      showMode(`已删除 ${spot.name}`);
     } catch (error) {
       alert(error.message);
     }
@@ -574,7 +593,7 @@
     newPhotos.forEach(photo => URL.revokeObjectURL(photo.url));
     newPhotos = [];
     form.reset();
-    formStatus.textContent = "";
+    showFormStatus("");
     document.getElementById("form-title").textContent = spot ? "编辑这家店" : "记一家店";
     document.getElementById("food-submit").textContent = spot ? "保存修改" : "保存";
     document.getElementById("food-submit").disabled = false;
@@ -625,7 +644,7 @@
           renderPhotoGrid();
           refresh().catch(() => {});
         } catch (error) {
-          formStatus.textContent = error.message;
+          showFormStatus(error.message, true);
         }
       });
       tile.append(img, remove);
@@ -660,8 +679,8 @@
     const all = [...fileList];
     const files = all.filter(isImage);
     files.slice(0, Math.max(0, room)).forEach(file => newPhotos.push({ file, url: URL.createObjectURL(file) }));
-    formStatus.textContent = files.length > room ? `每家店最多 ${MAX_PHOTOS} 张，多出来的没有加上。`
-      : files.length < all.length ? "有些文件不是照片，没有加上。" : "";
+    showFormStatus(files.length > room ? `每家店最多 ${MAX_PHOTOS} 张，多出来的没有加上。`
+      : files.length < all.length ? "有些文件不是照片，没有加上。" : "", true);
     renderPhotoGrid();
   }
 
@@ -732,7 +751,7 @@
   async function uploadPhotos(spotId) {
     let failed = 0;
     for (let index = 0; index < newPhotos.length; index += 1) {
-      formStatus.textContent = `正在上传照片 ${index + 1} / ${newPhotos.length}…`;
+      showFormStatus(`正在上传照片 ${index + 1} / ${newPhotos.length}…`);
       try {
         const file = await preparePhoto(newPhotos[index].file);
         await call(`/api/food/photos?spot=${encodeURIComponent(spotId)}&filename=${encodeURIComponent(file.name)}`, {
@@ -751,11 +770,11 @@
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const name = document.getElementById("food-name").value.trim();
-    if (!name) { formStatus.textContent = "请写上店名。"; document.getElementById("food-name").focus(); return; }
-    if (!picked) { formStatus.textContent = "请搜索并选择城市，或在地图上点选位置。"; searchInput.focus(); return; }
+    if (!name) { showFormStatus("请写上店名。", true); document.getElementById("food-name").focus(); return; }
+    if (!picked) { showFormStatus("请搜索并选择城市，或在地图上点选位置。", true); searchInput.focus(); return; }
     const submit = document.getElementById("food-submit");
     submit.disabled = true;
-    formStatus.textContent = "正在保存…";
+    showFormStatus("正在保存…");
     const fields = {
       name,
       city: picked.city,
@@ -779,7 +798,7 @@
       await refresh();
       const saved = spots.find(spot => spot.id === spotId);
       if (failed) {
-        formStatus.textContent = `店已保存，但有 ${failed} 张照片没传上去，可以稍后在“编辑”里再加。`;
+        showFormStatus(`店已保存，但有 ${failed} 张照片没传上去，可以稍后在“编辑”里再加。`, true);
         editing = saved || editing;
         newPhotos = [];
         renderPhotoGrid();
@@ -793,7 +812,7 @@
         openDetail(saved);
       }
     } catch (error) {
-      formStatus.textContent = error.message;
+      showFormStatus(error.message, true);
       submit.disabled = false;
     }
   });
@@ -854,14 +873,14 @@
     pickingOnMap = true;
     formDialog.close();
     stage.classList.add("adding");
-    modeLabel.textContent = "点击地图选择这家店所在的位置（按 Esc 取消）";
+    showMode("点击地图选择这家店所在的位置（按 Esc 取消）");
     stage.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
   function stopPicking() {
     pickingOnMap = false;
     stage.classList.remove("adding");
-    modeLabel.textContent = "点击地图上的美食，看看我们吃过什么";
+    showMode("点击地图上的美食，看看我们吃过什么");
     formDialog.showModal();
   }
 

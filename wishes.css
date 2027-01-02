@@ -3,7 +3,7 @@
   height: auto;
   min-height: 100vh;
   overflow: visible;
-  background: #f1f3e7;
+  background: var(--canvas,#f1f3e7);
 }
 
 .wishes-main {
@@ -11,14 +11,14 @@
   max-width: 1120px;
   margin: 0 auto;
   padding: 44px 5vw 70px;
-  color: #3f5440;
+  color: var(--body,#3f5440);
 }
 
 .wish-loading {
   padding: 80px 0;
   text-align: center;
   font-size: 13px;
-  color: #7d8a75;
+  color: var(--secondary,#7d8a75);
 }
 
 .wish-intro h1,
@@ -27,14 +27,14 @@
   font-size: clamp(32px, 4.4vw, 48px);
   font-weight: 500;
   line-height: 1.2;
-  color: #34482f;
+  color: var(--title,#34482f);
 }
 
 .wish-intro p {
   margin: 0;
   font-size: 12px;
   letter-spacing: .06em;
-  color: #788472;
+  color: var(--soft,#788472);
 }
 
 /* ---------- page 1 ---------- */
@@ -53,9 +53,9 @@
   gap: 22px;
   min-height: 300px;
   padding: 30px 32px 28px;
-  border: 1px solid #79906c2b;
-  background: #fbfaf3;
-  box-shadow: 0 12px 35px #5269460d;
+  border: 1px solid var(--card-line,#79906c2b);
+  background: var(--card,#fbfaf3);
+  box-shadow: 0 12px 35px var(--shadow,#5269460d);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -66,14 +66,14 @@
 .wish-person:hover,
 .wish-person:focus-visible {
   transform: translateY(-4px);
-  box-shadow: 0 18px 45px #52694618;
+  box-shadow: 0 18px 45px var(--shadow,#52694618);
 }
 
 .wish-person-head small,
 .wish-allowance > small {
   font: 600 9px "Cormorant Garamond", serif;
   letter-spacing: .22em;
-  color: #91a284;
+  color: var(--caption,#91a284);
 }
 
 .wish-person-head h2 {
@@ -83,14 +83,14 @@
   margin: 8px 0 0;
   font-size: 30px;
   font-weight: 500;
-  color: #34482f;
+  color: var(--title,#34482f);
 }
 
 .wish-person-head em {
   padding: 3px 8px;
   border-radius: 999px;
-  background: #e3ebd8;
-  color: #56704c;
+  background: var(--tint,#e3ebd8);
+  color: var(--link,#56704c);
   font-size: 11px;
   font-style: normal;
   letter-spacing: .1em;
@@ -100,8 +100,8 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   margin: 0;
-  border-top: 1px solid #79906c33;
-  border-bottom: 1px solid #79906c33;
+  border-top: 1px solid var(--rule,#79906c33);
+  border-bottom: 1px solid var(--rule,#79906c33);
 }
 
 .wish-stats > div {
@@ -110,19 +110,19 @@
 }
 
 .wish-stats > div + div {
-  border-left: 1px solid #79906c26;
+  border-left: 1px solid var(--line,#79906c26);
 }
 
 .wish-stats dt {
   font-size: 11px;
   letter-spacing: .1em;
-  color: #7d8a75;
+  color: var(--secondary,#7d8a75);
 }
 
 .wish-stats dd {
   margin: 4px 0 0;
   font: 500 34px/1 "Cormorant Garamond", serif;
-  color: #4a6343;
+  color: var(--link,#4a6343);
 }
 
 .wish-peek {
@@ -137,7 +137,7 @@
   padding: 6px 0 6px 22px;
   overflow: hidden;
   font-size: 13px;
-  color: #4d5f48;
+  color: var(--copy,#4d5f48);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -149,13 +149,13 @@
   top: 9px;
   width: 11px;
   height: 11px;
-  border: 1.5px solid #8aa07c;
+  border: 1.5px solid var(--caption,#8aa07c);
   border-radius: 2px;
 }
 
 .wish-peek li.empty {
   padding-left: 0;
-  color: #96a08f;
+  color: var(--secondary,#96a08f);
 }
 
 .wish-peek li.empty::before {
@@ -168,7 +168,7 @@
   top: 30px;
   font-weight: 400;
   font-size: 20px;
-  color: #7b9070;
+  color: var(--link,#7b9070);
   transition: transform .2s;
 }
 
@@ -189,7 +189,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #54705e;
+  color: var(--link,#54705e);
   font: inherit;
   font-size: 12px;
   letter-spacing: .1em;
@@ -212,15 +212,15 @@
 .wish-list-panel,
 .wish-allowance {
   padding: 26px 28px;
-  border: 1px solid #79906c2b;
-  background: #fbfaf3;
-  box-shadow: 0 12px 35px #5269460d;
+  border: 1px solid var(--card-line,#79906c2b);
+  background: var(--card,#fbfaf3);
+  box-shadow: 0 12px 35px var(--shadow,#5269460d);
 }
 
 .wish-add {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  border-bottom: 1px solid #728963;
+  border-bottom: 1px solid var(--link,#728963);
 }
 
 .wish-add input {
@@ -229,20 +229,20 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #34482f;
+  color: var(--title,#34482f);
   font: inherit;
   font-size: 15px;
 }
 
 .wish-add input::placeholder {
-  color: #a3ae9b;
+  color: var(--secondary,#a3ae9b);
 }
 
 .wish-add button,
 .allowance-form button {
   border: 0;
-  background: #728963;
-  color: #fff;
+  background: var(--button,#728963);
+  color: var(--on-button,#fff);
   padding: 0 18px;
   font: inherit;
   font-size: 12px;
@@ -254,7 +254,7 @@
 
 .wish-add button:hover,
 .allowance-form button:hover {
-  background: #566e4e;
+  background: var(--button-hover,#566e4e);
 }
 
 .wish-add button:disabled,
@@ -266,23 +266,23 @@
 .wish-note {
   margin: 0;
   padding: 12px 14px;
-  background: #eef2e4;
+  background: var(--hover,#eef2e4);
   font-size: 12px;
   line-height: 1.8;
-  color: #5d6f56;
+  color: var(--secondary,#5d6f56);
 }
 
 .wish-status {
   margin: 12px 0 0;
   font-size: 12px;
-  color: #56704c;
+  color: var(--link,#56704c);
 }
 
 .wish-section-title {
   margin: 28px 0 6px;
   font: 600 11px "Cormorant Garamond", serif;
   letter-spacing: .2em;
-  color: #8a9a82;
+  color: var(--caption,#8a9a82);
 }
 
 .wish-items {
@@ -297,7 +297,7 @@
   grid-template-areas: "check delete" "meta delete";
   column-gap: 12px;
   padding: 12px 2px;
-  border-bottom: 1px dashed #79906c40;
+  border-bottom: 1px dashed var(--line,#79906c40);
 }
 
 .wish-check {
@@ -321,9 +321,9 @@
   width: 22px;
   height: 22px;
   margin-top: 1px;
-  border: 1.5px solid #6f8663;
+  border: 1.5px solid var(--link,#6f8663);
   border-radius: 3px;
-  background: #fffdf6;
+  background: var(--field,#fffdf6);
   transition: background .2s, border-color .2s;
 }
 
@@ -334,15 +334,15 @@
   top: 1px;
   width: 6px;
   height: 12px;
-  border: solid #fff;
+  border: solid var(--on-button,#fff);
   border-width: 0 2.5px 2.5px 0;
   transform: rotate(45deg) scale(0);
   transition: transform .2s;
 }
 
 .wish-check input:checked + .wish-box {
-  border-color: #56704c;
-  background: #56704c;
+  border-color: var(--primary,#56704c);
+  background: var(--primary,#56704c);
 }
 
 .wish-check input:checked + .wish-box::after {
@@ -350,7 +350,7 @@
 }
 
 .wish-check input:focus-visible + .wish-box {
-  box-shadow: 0 0 0 3px #91aa7859;
+  box-shadow: 0 0 0 3px var(--ring,#91aa7859);
 }
 
 .wish-check input:disabled + .wish-box {
@@ -360,14 +360,14 @@
 .wish-text {
   font-size: 15px;
   line-height: 1.6;
-  color: #34482f;
+  color: var(--title,#34482f);
   overflow-wrap: anywhere;
 }
 
 .wish-item.done .wish-text {
-  color: #8a9783;
+  color: var(--secondary,#8a9783);
   text-decoration: line-through;
-  text-decoration-color: #8a978388;
+  text-decoration-color: var(--line,#8a978388);
 }
 
 .wish-meta {
@@ -375,7 +375,7 @@
   margin: 4px 0 0 34px;
   font-size: 10px;
   letter-spacing: .04em;
-  color: #96a08f;
+  color: var(--secondary,#96a08f);
 }
 
 .wish-delete {
@@ -383,7 +383,7 @@
   align-self: start;
   border: 0;
   background: none;
-  color: #a2aa9b;
+  color: var(--danger,#a2aa9b);
   font-size: 18px;
   line-height: 1;
   padding: 2px 4px;
@@ -391,13 +391,13 @@
 }
 
 .wish-delete:hover {
-  color: #b6534d;
+  color: var(--danger,#b6534d);
 }
 
 .wish-empty {
   padding: 18px 2px;
   font-size: 13px;
-  color: #96a08f;
+  color: var(--secondary,#96a08f);
 }
 
 .wish-allowance {
@@ -409,14 +409,14 @@
 .allowance-number {
   margin-top: 10px;
   font: 500 64px/1 "Cormorant Garamond", serif;
-  color: #4a6343;
+  color: var(--link,#4a6343);
 }
 
 .wish-allowance > p {
   margin: 6px 0 0;
   font-size: 11px;
   letter-spacing: .12em;
-  color: #7d8a75;
+  color: var(--secondary,#7d8a75);
 }
 
 .allowance-buttons {
@@ -427,9 +427,9 @@
 }
 
 .allowance-buttons button {
-  border: 1px solid #7385682b;
-  background: #f4f3ea;
-  color: #5d7155;
+  border: 1px solid var(--line,#7385682b);
+  background: var(--tint,#f4f3ea);
+  color: var(--secondary,#5d7155);
   padding: 9px 4px;
   font: inherit;
   font-size: 11px;
@@ -438,8 +438,8 @@
 
 .allowance-buttons button:hover,
 .allowance-buttons button.active {
-  background: #e3ebd8;
-  border-color: #72896366;
+  background: var(--tint,#e3ebd8);
+  border-color: var(--outline,#72896366);
 }
 
 .allowance-buttons button:disabled {
@@ -452,7 +452,7 @@
   gap: 10px;
   margin-top: 12px;
   padding: 14px;
-  background: #f1f4e8;
+  background: var(--tint,#f1f4e8);
   text-align: left;
 }
 
@@ -460,17 +460,17 @@
   display: grid;
   gap: 5px;
   font-size: 11px;
-  color: #6b7c64;
+  color: var(--secondary,#6b7c64);
 }
 
 .allowance-form input {
   width: 100%;
   padding: 8px 6px;
   border: 0;
-  border-bottom: 1px solid #829477;
+  border-bottom: 1px solid var(--outline,#829477);
   outline: 0;
   background: transparent;
-  color: #34482f;
+  color: var(--title,#34482f);
   font: inherit;
   font-size: 13px;
 }
@@ -488,7 +488,7 @@
   margin: 0 0 6px;
   font: 600 10px "Cormorant Garamond", serif;
   letter-spacing: .2em;
-  color: #8a9a82;
+  color: var(--caption,#8a9a82);
 }
 
 .allowance-history ul {
@@ -505,9 +505,9 @@
   gap: 8px;
   align-items: baseline;
   padding: 8px 0;
-  border-bottom: 1px dotted #79906c40;
+  border-bottom: 1px dotted var(--line,#79906c40);
   font-size: 12px;
-  color: #4d5f48;
+  color: var(--copy,#4d5f48);
 }
 
 .allowance-history li b {
@@ -515,11 +515,11 @@
 }
 
 .allowance-history li.up b {
-  color: #56704c;
+  color: var(--link,#56704c);
 }
 
 .allowance-history li.down b {
-  color: #a0524c;
+  color: var(--danger,#a0524c);
 }
 
 .allowance-history li span {
@@ -528,12 +528,12 @@
 
 .allowance-history li time {
   font-size: 10px;
-  color: #96a08f;
+  color: var(--secondary,#96a08f);
 }
 
 .allowance-history li.empty {
   display: block;
-  color: #96a08f;
+  color: var(--secondary,#96a08f);
 }
 
 @media (max-width: 760px) {

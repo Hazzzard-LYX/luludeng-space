@@ -5,14 +5,14 @@
   width: auto;
   min-width: 108px;
   padding: 13px 17px;
-  border: 1px solid #607356;
+  border: 1px solid var(--outline,#607356);
   border-radius: 999px;
-  background: #f8f5e9;
-  color: #40523d;
+  background: var(--surface,#f8f5e9);
+  color: var(--copy,#40523d);
   font: 600 15px "KaiTi", "STKaiti", serif;
   letter-spacing: .08em;
   writing-mode: horizontal-tb;
-  box-shadow: 0 10px 30px #4151393d;
+  box-shadow: 0 10px 30px var(--shadow,#4151393d);
   transition: transform .25s, background .25s, color .25s, box-shadow .25s;
 }
 
@@ -27,9 +27,9 @@
 .message-board-tab:hover {
   width: auto;
   transform: translateY(-2px);
-  background: #6f8663;
-  color: #fff;
-  box-shadow: 0 13px 34px #41513952;
+  background: var(--primary,#6f8663);
+  color: var(--on-button,#fff);
+  box-shadow: 0 13px 34px var(--shadow,#41513952);
 }
 
 @media (max-width: 600px) {
@@ -71,15 +71,15 @@
   gap: 8px;
   min-height: 43px;
   padding: 6px 8px 2px;
-  border-top: 1px solid #6f6b62;
-  color: #292823;
+  border-top: 1px solid var(--secondary,#6f6b62);
+  color: var(--copy,#292823);
 }
 
 .message-pagination button {
   width: max-content;
   border: 0;
   background: transparent;
-  color: #292823;
+  color: var(--copy,#292823);
   padding: 7px 0;
   font: 600 13px "KaiTi", "STKaiti", cursive;
   cursor: pointer;
@@ -95,7 +95,7 @@
 }
 
 .message-pagination button:disabled {
-  color: #9a9589;
+  color: var(--secondary,#9a9589);
   cursor: default;
 }
 
@@ -246,8 +246,8 @@
   gap: 12px;
   min-height: 58px;
   padding: 9px 8px 3px;
-  border-top: 1px dashed #77736b;
-  color: #555149;
+  border-top: 1px dashed var(--secondary,#77736b);
+  color: var(--secondary,#555149);
   transform-style: preserve-3d;
 }
 
@@ -259,7 +259,7 @@
 .compose-launcher button {
   border: 0;
   background: transparent;
-  color: #25241f;
+  color: var(--copy,#25241f);
   padding: 8px 0;
   font: 600 14px "KaiTi", "STKaiti", cursive;
   cursor: pointer;
@@ -292,13 +292,13 @@
   justify-content: space-between;
   margin: 0 0 20px !important;
   padding-bottom: 11px;
-  border-bottom: 1px solid #2e2d28;
+  border-bottom: 1px solid var(--outline,#2e2d28);
 }
 
 .compose-heading button {
   border: 0;
   background: transparent;
-  color: #292823;
+  color: var(--copy,#292823);
   padding: 5px 0;
   font: 600 13px "KaiTi", "STKaiti", cursive;
   cursor: pointer;
@@ -307,7 +307,7 @@
 .compose-heading span {
   font: 600 8px "Cormorant Garamond", serif;
   letter-spacing: .18em;
-  color: #5d5b53;
+  color: var(--secondary,#5d5b53);
 }
 
 .notebook.composing #message-form > label {
@@ -397,7 +397,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: 500 20px/2 "KaiTi", "STKaiti", "Segoe Print", cursive;
-  text-shadow: .3px .3px #5d5b55;
+  text-shadow: .3px .3px var(--copy,#5d5b55);
 }
 
 .compose-pages {
@@ -447,14 +447,14 @@
   flex: 0 0 auto;
   min-height: 40px;
   margin-top: 5px;
-  border-top: 1px solid #6f6b62;
+  border-top: 1px solid var(--secondary,#6f6b62);
 }
 
 .compose-pagination button {
   width: max-content;
   border: 0;
   background: transparent;
-  color: #292823;
+  color: var(--copy,#292823);
   padding: 7px 0;
   font: 600 12px "KaiTi", "STKaiti", cursive;
   cursor: pointer;
@@ -465,7 +465,7 @@
 }
 
 .compose-pagination button:disabled {
-  color: #9a9589;
+  color: var(--secondary,#9a9589);
   cursor: default;
 }
 
@@ -519,9 +519,9 @@
   width: 100%;
   padding: 22px 8px;
   border: 0;
-  border-bottom: 1px dashed #77736b;
+  border-bottom: 1px dashed var(--secondary,#77736b);
   background: transparent;
-  color: #25241f;
+  color: var(--copy,#25241f);
   text-align: left;
   cursor: pointer;
   transition: background .2s;
@@ -529,14 +529,14 @@
 
 .home-option:hover,
 .home-option:focus-visible {
-  background: #6f86631a;
+  background: var(--ring,#6f86631a);
 }
 
 .home-option small {
   grid-area: label;
   font: 600 8px "Cormorant Garamond", serif;
   letter-spacing: .2em;
-  color: #5d5b53;
+  color: var(--secondary,#5d5b53);
 }
 
 .home-option b {
@@ -548,7 +548,7 @@
 .home-option span {
   grid-area: desc;
   font: 500 13px "KaiTi", "STKaiti", cursive;
-  color: #555149;
+  color: var(--secondary,#555149);
 }
 
 .home-option i {
@@ -556,7 +556,7 @@
   align-self: center;
   font-style: normal;
   font-size: 22px;
-  color: #3a3933;
+  color: var(--copy,#3a3933);
   transition: transform .2s;
 }
 
@@ -579,13 +579,13 @@
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #2e2d28;
+  border-bottom: 1px solid var(--outline,#2e2d28);
 }
 
 .board-subhead button {
   border: 0;
   background: transparent;
-  color: #292823;
+  color: var(--copy,#292823);
   padding: 5px 0;
   font: 600 13px "KaiTi", "STKaiti", cursive;
   white-space: nowrap;
@@ -600,7 +600,7 @@
 .board-subhead > span {
   font: 600 8px "Cormorant Garamond", serif;
   letter-spacing: .18em;
-  color: #5d5b53;
+  color: var(--secondary,#5d5b53);
 }
 
 .board-subhead > .reading-title {
@@ -612,7 +612,7 @@
   white-space: nowrap;
   font: 600 13px "KaiTi", "STKaiti", cursive;
   letter-spacing: .04em;
-  color: #3a3933;
+  color: var(--copy,#3a3933);
 }
 
 .reading-head {
@@ -631,7 +631,7 @@
   padding: 10px 6px 6px;
   font: 600 8px "Cormorant Garamond", serif;
   letter-spacing: .16em;
-  color: #77736b;
+  color: var(--secondary,#77736b);
 }
 
 .toc-list {
@@ -649,9 +649,9 @@
   width: 100%;
   padding: 12px 6px;
   border: 0;
-  border-bottom: 1px dotted #9a9589;
+  border-bottom: 1px dotted var(--secondary,#9a9589);
   background: transparent;
-  color: #25241f;
+  color: var(--copy,#25241f);
   text-align: left;
   cursor: pointer;
   transition: background .2s;
@@ -659,18 +659,18 @@
 
 .toc-entry:hover,
 .toc-entry:focus-visible {
-  background: #6f86631a;
+  background: var(--ring,#6f86631a);
 }
 
 .toc-no {
   font: 600 14px "Cormorant Garamond", serif;
-  color: #6f6b62;
+  color: var(--secondary,#6f6b62);
 }
 
 .toc-entry time {
   font: 600 14px "Cormorant Garamond", serif;
   letter-spacing: .03em;
-  color: #3a3933;
+  color: var(--copy,#3a3933);
 }
 
 .toc-title {
@@ -683,7 +683,7 @@
 .toc-empty {
   padding: 26px 6px;
   font: 500 15px "KaiTi", "STKaiti", cursive;
-  color: #555149;
+  color: var(--secondary,#555149);
 }
 
 .compose-title {
@@ -693,12 +693,12 @@
   gap: 12px;
   margin: 0 0 14px !important;
   padding-bottom: 6px;
-  border-bottom: 1px dashed #77736b;
+  border-bottom: 1px dashed var(--secondary,#77736b);
 }
 
 .compose-title span {
   font: 600 14px "KaiTi", "STKaiti", cursive;
-  color: #3a3933;
+  color: var(--copy,#3a3933);
   white-space: nowrap;
 }
 
@@ -709,12 +709,12 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #25241f;
+  color: var(--copy,#25241f);
   font: 500 17px "KaiTi", "STKaiti", cursive;
 }
 
 .compose-title input::placeholder {
-  color: #a39e92;
+  color: var(--secondary,#a39e92);
 }
 
 @media (max-width: 600px) {
@@ -769,10 +769,10 @@
   display: block;
   margin-top: 14px;
   padding: 8px 18px;
-  border: 1px solid #607356;
+  border: 1px solid var(--outline,#607356);
   border-radius: 999px;
   background: transparent;
-  color: #40523d;
+  color: var(--copy,#40523d);
   font: 600 15px "KaiTi", "STKaiti", cursive;
   cursor: pointer;
 }

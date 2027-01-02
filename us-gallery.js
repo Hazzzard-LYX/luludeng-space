@@ -312,8 +312,13 @@ fileLabel.textContent = EMPTY_FILE_LABEL;
 fileInput.addEventListener("change", () => {
   const files = [...fileInput.files];
   fileLabel.textContent = files.length > 1 ? `已选 ${files.length} 张照片` : files[0]?.name || EMPTY_FILE_LABEL;
-  if (files.length > MAX_PHOTOS_PER_UPLOAD) status.textContent = `一次最多上传 ${MAX_PHOTOS_PER_UPLOAD} 张，请少选一些。`;
-  else if (status.textContent.startsWith("一次最多上传")) status.textContent = "";
+  if (files.length > MAX_PHOTOS_PER_UPLOAD) {
+    status.classList.add("is-error");
+    status.textContent = `一次最多上传 ${MAX_PHOTOS_PER_UPLOAD} 张，请少选一些。`;
+  } else if (status.textContent.startsWith("一次最多上传")) {
+    status.classList.remove("is-error");
+    status.textContent = "";
+  }
   showNameFields(files.slice(0, MAX_PHOTOS_PER_UPLOAD));
 });
 
@@ -374,6 +379,7 @@ window.addEventListener("drop", event => {
   dragDepth = 0;
   setDragging(false);
   const images = [...event.dataTransfer.files].filter(file => file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|avif)$/i.test(file.name));
+  status.classList.add("is-error");
   if (!images.length) { status.textContent = "拖进来的不是照片，请拖入 JPG、PNG、WEBP、GIF 或 AVIF。"; return; }
   const picked = new DataTransfer();
   images.slice(0, MAX_PHOTOS_PER_UPLOAD).forEach(file => picked.items.add(file));
@@ -418,6 +424,7 @@ document.addEventListener("click", event => {
 
 function setUploadAvailability() {
   form.querySelector("button").disabled = !photoServiceOnline;
+  status.classList.toggle("is-error", !photoServiceOnline);
   status.textContent = photoServiceOnline ? "" : "照片服务暂时连不上，现在只能浏览照片。";
 }
 
@@ -485,6 +492,7 @@ function photoProblem(file) {
 form.addEventListener("submit", async event => {
   event.preventDefault();
   const files = [...fileInput.files], address = addressInput.value.trim(), button = form.querySelector("button");
+  status.classList.add("is-error");
   if (!files.length || !address) { status.textContent = "请选择照片并填写地址。"; return; }
   if (files.length > MAX_PHOTOS_PER_UPLOAD) { status.textContent = `一次最多上传 ${MAX_PHOTOS_PER_UPLOAD} 张，请少选一些。`; return; }
   const problems = files.map(file => [file, photoProblem(file)]).filter(([, problem]) => problem);
@@ -495,6 +503,7 @@ form.addEventListener("submit", async event => {
   }
 
   button.disabled = true;
+  status.classList.remove("is-error");
   const pendingIds = [], failed = [];
   let saved = 0, placeAddress = address;
   for (const [index, file] of files.entries()) {
@@ -513,10 +522,12 @@ form.addEventListener("submit", async event => {
   }
 
   if (!saved) {
+    status.classList.add("is-error");
     status.textContent = failed.length === 1 ? `上传失败：${failed[0]}` : `${failed.length} 张都没有上传成功：${failed.slice(0, 2).join("、")}`;
     button.disabled = false;
     return;
   }
+  status.classList.toggle("is-error", failed.length > 0);
   const failedNote = failed.length ? `${failed.length} 张没有上传成功：${failed.slice(0, 2).join("、")}${failed.length > 2 ? " 等" : ""}。` : "";
   const wait = failed.length ? 3500 : 350;
   if (pendingIds.length) {

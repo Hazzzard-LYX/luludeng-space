@@ -1,0 +1,148 @@
+/* Matcha keeps the original local shades as fallbacks where components differ. */
+:root {
+  --page:#e9eee0; --sidebar:#f9f8ef; --card:#fbfaf3; --field:#fffdf6; --hover:#eef2e4;
+  --title:#34482f; --body:#3f5440; --soft:#788472; --label:#84927d; --site-accent:#526b48;
+  --button:#728963; --button-hover:#566e4e; --on-button:#fff;
+  --card-line:#79906c2b; --rule:#79906c33; --field-line:#7385683d;
+  --wall:#bdcab2; --viewer:#1b2418eb; --veil:#1f2a1c66;
+  --note-paper:#f7f1dd; --note-rule:#aeb9ae; --note-margin:#d9897e;
+  --map-sea:#dce6d9; --map-land:#f4f2e6; --map-border:#b7c4aa;
+  --map-china:#eef2e1; --map-province:#a7b99a; --map-boundary:#9caf8e;
+  --map-city:#5f7653; --map-town:#8a9d7d; --map-ring:#f8f6ec; --map-halo:var(--map-land);
+  --wall-wood:#171b16; --wall-wood-light:#303b2d; --wall-wood-mid:#263124; --wall-wood-dark:#1d261c;
+  --wall-wood-text:#eee8d5; --wall-wood-trim:#c8ae7d;
+  --sans:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  --heading-font:"Cormorant Garamond","Noto Serif SC",serif; --label-font:"Cormorant Garamond",serif;
+}
+
+:root[data-theme-pending]{background:#f4f2ef}
+:root[data-theme-pending] body{visibility:hidden}
+
+:root[data-style="editorial"] {
+  --page:#e8e5de; --card:#fafaf7; --hover:#e4e2db; --field:#fff;
+  --title:#1f201c; --body:#33342f; --soft:#565750; --label:#606159; --site-accent:#393a35;
+  --button:#1f201c; --button-hover:#42433d; --card-line:#1f201c2e; --rule:#1f201c2e; --field-line:#777871;
+  --card-shadow:none; --pin:none; --heading-font:var(--sans); --heading-weight:700; --label-font:var(--sans);
+  --wall:#cfcdc6; --viewer:#121210f5; --veil:#17171480;
+  --note-rule:#d4d3cd; --note-margin:#a19e95;
+  --map-sea:#cecdc7; --map-land:#f7f6f1; --map-border:#aba99e;
+  --map-china:#edece6; --map-province:#9c9a90; --map-boundary:#74736b;
+  --map-city:#262622; --map-town:#67675e;
+  --wall-wood:#131313; --wall-wood-light:#383836; --wall-wood-mid:#30302e; --wall-wood-dark:#262624;
+  --wall-wood-text:#fafaf7; --wall-wood-trim:#deddd7; --frame:#aaa9a1; --frame-dark:#42423f;
+  --plaque:#dfded8; --plaque-end:#bfbbb2;
+}
+
+:root[data-style="album"] {
+  --page:#eadcc6; --card:#fbf3e3; --hover:#f0dfc9; --field:#fffaef;
+  --title:#5b1d28; --body:#4b3426; --soft:#684b37; --label:#764d2a; --site-accent:#7a2533;
+  --button:#7a2533; --button-hover:#551521; --card-line:#a5845a59; --rule:#a5845a66; --field-line:#977556;
+  --card-shadow:0 1px 2px #4b342633,0 14px 30px #4b342630; --pin:#d9a5a0;
+  --heading-font:"Cormorant Garamond","KaiTi","STKaiti",serif; --heading-weight:600;
+  --wall:#c8ae8c; --viewer:#241710f5; --veil:#2c160d80;
+  --note-rule:#e6d5b9; --note-margin:#c78277;
+  --map-sea:#dcc9ad; --map-land:#fff6e4; --map-border:#c2a580;
+  --map-china:#f4e5cb; --map-province:#aa8861; --map-boundary:#936744;
+  --map-city:#7a2533; --map-town:#92654a;
+  --wall-wood:#211311; --wall-wood-light:#56362b; --wall-wood-mid:#43251f; --wall-wood-dark:#361e1c;
+  --wall-wood-text:#fff2db; --wall-wood-trim:#eac18a; --frame:#b77b47; --frame-dark:#452716;
+  --plaque:#efcc93; --plaque-end:#c9a36e;
+}
+
+:root[data-style="noir"] {
+  color-scheme:dark;
+  --page:#10131a; --card:#181d28; --hover:#2b3242; --field:#111620;
+  --title:#f4e8cf; --body:#e6dfd1; --soft:#c3bdaf; --label:#dfc18c; --site-accent:#ecd4a4;
+  --button:#e0be82; --button-hover:#f6daaa; --on-button:#181d28;
+  --card-line:#d6b47a47; --rule:#d6b47a40; --field-line:#9e8863;
+  --card-shadow:0 18px 40px #00000066; --pin:#d6b47a;
+  --wall:#0b0e15; --viewer:#070910f7; --veil:#03050ab5;
+  --note-rule:#363e50; --note-margin:#98666b;
+  --map-sea:#0e1420; --map-land:#252d3c; --map-border:#576277;
+  --map-china:#30394a; --map-province:#69748a; --map-boundary:#998563;
+  --map-city:#f0ce91; --map-town:#cab687;
+  --wall-wood:#090c14; --wall-wood-light:#202837; --wall-wood-mid:#191f2c; --wall-wood-dark:#131925;
+  --wall-wood-text:#f8efdc; --wall-wood-trim:#e5c389; --frame:#aa8650; --frame-dark:#443527;
+  --plaque:#efd2a2; --plaque-end:#bc955e;
+  --danger:#ffaaa7; --danger-bg:#45242d; --shadow:#0008; --shadow-deep:#000a;
+}
+
+:root[data-style="blush"] {
+  --page:#f4dfdb; --card:#fffaf6; --hover:#f9e4e4; --field:#fffdf9;
+  --title:#7c2c40; --body:#64404a; --soft:#744753; --label:#795525; --site-accent:#96394f;
+  --button:#9b3650; --button-hover:#7c2c40; --card-line:#dcb98a; --rule:#dcb98a8c; --field-line:#ab795b;
+  --card-shadow:inset 0 0 0 5px #fffaf6,inset 0 0 0 6px #dcb98a66,0 14px 34px #96394f24; --pin:#dd8d9d;
+  --wall:#e8c1c4; --viewer:#301522f5; --veil:#421a2980;
+  --note-rule:#efdbcf; --note-margin:#d78a97;
+  --map-sea:#ecd1d3; --map-land:#fffaf3; --map-border:#d6b39b;
+  --map-china:#fbe9de; --map-province:#bf9077; --map-boundary:#ac7368;
+  --map-city:#96394f; --map-town:#ac6476;
+  --wall-wood:#27141d; --wall-wood-light:#613745; --wall-wood-mid:#512b39; --wall-wood-dark:#40202e;
+  --wall-wood-text:#fff3ec; --wall-wood-trim:#f2cfab; --frame:#ce966c; --frame-dark:#663843;
+  --plaque:#ffdbbb; --plaque-end:#d9a682;
+}
+
+/* Aliases for components that had several different tints in the original design. */
+:root:where([data-style]:not([data-style="matcha"])) {
+  --cream:var(--page); --ink:var(--body); --soft-ink:var(--body);
+  --surface:var(--card); --sidebar:var(--card); --canvas:var(--page); --control:var(--field);
+  --copy:var(--body); --heading:var(--title); --secondary:var(--soft); --caption:var(--label);
+  --link:var(--site-accent); --primary:var(--button); --pressed:var(--button-hover);
+  --line:var(--rule); --outline:var(--field-line); --tint:var(--hover);
+  --shadow:color-mix(in srgb,var(--title) 13%,transparent); --shadow-deep:#170e123d;
+  --ring:color-mix(in srgb,var(--site-accent) 30%,transparent);
+  --danger:#a12c34; --danger-bg:#ffe5e2;
+  --note-paper:var(--card); --map-ring:var(--map-land);
+  --gallery-text:var(--wall-wood-text); --gallery-trim:var(--wall-wood-trim);
+  --gallery-dark:var(--wall-wood); --gallery-panel:var(--wall-wood-mid);
+  --gallery-shadow:#0009; --gallery-glow:#ffffff0d;
+  --viewer-control:#ffffff24; --viewer-hover:#ffffff4d;
+  --photo-ink:#fffaf3; --photo-dim:#eee3d6; --photo-shadow:#000c;
+  --button-ink:var(--on-button); --map-water:var(--map-sea); --note-stripe:var(--note-margin);
+  --footprint:#38814e; --footprint-action:#386943; --footprint-hover:#204c2a;
+  --wish-pin:#ce3846; --wish-action:#ac3943; --wish-hover:#812630;
+  --heading-weight:500;
+}
+
+:root:not([data-style="matcha"]) :is(h1,h2,.home-note-title,.matcha-logo,.login-logo,.us-stream-head b) {
+  font-family:var(--heading-font);
+}
+:root:not([data-style="matcha"]) :is(h1,h2,.home-note-title) {
+  font-weight:var(--heading-weight);
+}
+:root:not([data-style="matcha"]) :is(.kicker,.page-head nav,.city-search label,.gallery-manager>span,.login-form-wrap label,.login-foot,.city-intro>b,.notebook header small,.feedback-card header small,.food-intro small,.wish-person-head small,.wish-allowance>small,.us-stream-head a,.us-stream-head span) {
+  font-family:var(--label-font);
+}
+:root:not([data-style="matcha"]) :is(input,textarea,select)::placeholder{color:var(--soft);opacity:1}
+:root:not([data-style="matcha"]) :is(input,textarea,select,button,a):focus-visible{outline:2px solid var(--site-accent);outline-offset:2px}
+:root:not([data-style="matcha"]) :is(select,option){color:var(--body);background-color:var(--field)}
+:root:not([data-style="matcha"]) button:disabled{opacity:.8;cursor:not-allowed}
+:root:not([data-style="matcha"]) .us-stream-head{mix-blend-mode:normal;color:var(--title);background:linear-gradient(var(--card) 86%,transparent)}
+/* the header is solid here, so the first row of photos starts below it */
+:root:not([data-style="matcha"]) .us-loop-page .photo-loop{padding-top:66px}
+@media(max-width:760px){:root:not([data-style="matcha"]) .us-loop-page .photo-loop{padding-top:56px}}
+:root:not([data-style="matcha"]) .column-set figure:hover{filter:none}
+:root:not([data-style="matcha"]) .column-set figure :is(figcaption,span){background:var(--photo-shadow)}
+:root:not([data-style="matcha"]) .custom-place-gallery figure:hover{filter:none}
+:root:not([data-style="matcha"]) .custom-place-gallery figure>span{background:var(--wall-wood)}
+:root:not([data-style="matcha"]) .leaflet-container a.leaflet-popup-close-button{color:var(--soft)}
+:root:not([data-style="matcha"]) .leaflet-container a.leaflet-popup-close-button:hover{color:var(--title)}
+:root:not([data-style="matcha"]) .leaflet-tooltip.food-dot-tip::before{border-top-color:var(--card)}
+:root:not([data-style="matcha"]) .offline-map-stage .leaflet-popup-content-wrapper{box-shadow:0 6px 22px var(--shadow-deep)}
+:root:not([data-style="matcha"]) .leaflet-container a:not(.leaflet-popup-close-button){color:var(--site-accent)}
+:root:not([data-style="matcha"]) .map-credit{background:var(--sidebar)}
+:root:not([data-style="matcha"]) .map-actions>div:not(.pin-type-buttons) button:hover{background:var(--surface);border-color:var(--outline)}
+:root:not([data-style="matcha"]) .message-list article button,
+:root:not([data-style="matcha"]) #clear-pins{color:var(--danger)}
+
+:root:not([data-style="matcha"]) .is-error{color:var(--danger)!important}
+:root:not([data-style="matcha"]) .food-submit:enabled:hover{background:var(--button-hover)}
+:root:not([data-style="matcha"]) .food-photo-tile button{background:#942937}
+:root:not([data-style="matcha"]) .custom-place-gallery figure .place-photo-delete{background:#922735;color:#fff}
+:root:not([data-style="matcha"]) .custom-place-gallery figure .place-photo-delete:hover{background:#741828}
+:root:not([data-style="matcha"]) :is(.photo-viewer,.custom-place-page) :focus-visible{outline-color:var(--photo-ink)}
+:root:not([data-style="matcha"]) .gallery-manager:has(input[type=file]:focus-visible) .file-drop{outline:2px solid var(--site-accent)}
+:root:not([data-style="matcha"]) .layout-fields input{color:var(--body)}
+:root:not([data-style="matcha"]) .wish-add input:disabled{opacity:.85}
+:root:not([data-style="matcha"]) .wish-delete:hover,
+:root:not([data-style="matcha"]) .feedback-actions .feedback-delete-btn:hover{text-decoration:underline}

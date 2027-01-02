@@ -7,7 +7,7 @@
   const MAX_WISH_LENGTH = 200;
   const MAX_REASON_LENGTH = 100;
   let state = null;
-  let statusText = "";
+  let statusText = "", statusError = false;
   let openAllowanceForm = null; // "up" | "down" | null
 
   function el(tag, className, text) {
@@ -53,10 +53,12 @@
       const response = await api.request(path, init);
       const data = await api.readJson(response);
       if (!response.ok) throw new Error(data.error || "没有保存成功，请稍后再试");
+      statusError = false;
       statusText = successText || "";
       await load();
       return true;
     } catch (error) {
+      statusError = true;
       statusText = error.message || "没有保存成功，请稍后再试";
       return false;
     } finally {
@@ -256,6 +258,7 @@
     else listPanel.append(el("p", "wish-note", "没有认出你是噜噜还是噔噔，现在只能查看。"));
     if (statusText) {
       const status = el("p", "wish-status", statusText);
+      status.classList.toggle("is-error", statusError);
       status.setAttribute("role", "status");
       listPanel.append(status);
     }
@@ -288,6 +291,6 @@
   window.addEventListener("popstate", () => { statusText = ""; openAllowanceForm = null; render(); });
 
   load().then(render).catch(error => {
-    app.replaceChildren(el("p", "wish-loading", error.message || "愿望单暂时打不开，请稍后再试。"));
+    app.replaceChildren(el("p", "wish-loading is-error", error.message || "愿望单暂时打不开，请稍后再试。"));
   });
 })();

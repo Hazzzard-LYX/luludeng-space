@@ -1,12 +1,15 @@
-// 换装 (home page): change the background photo and the style, for both of us (/api/home-theme).
+// 换装 (home page): the background photo, the day counter's look, and the panel that changes them for both of us.
+// The style itself is site-wide and lives in theme.js / theme.css.
 //
-// This file loads at the very top of <body>, before the page is drawn: the last known look is kept in
-// localStorage and put on straight away, so a changed page never flashes green first. The panel itself is
-// built once the page is ready.
+// This file loads at the very top of <body>, so the last known photo is put on before the page is drawn. The
+// panel is built once the page is ready.
 //
-// A look is { style, photo_key, photo, focus: [x, y], blur, veil, shade }; null means the built-in one. A photo,
-// whether uploaded or picked from 照片墙, is shrunk in the browser first and stored as its own copy, so the home
-// page loads quickly and keeps its background even if the wall photo is deleted later.
+// A look is { style, photo_key, photo, focus: [x, y], zoom, blur, veil, shade, clock }; null means the built-in
+// one. A photo, whether uploaded or picked from 照片墙, is shrunk in the browser first and stored as its own copy,
+// so the home page loads quickly and keeps its background even if the wall photo is deleted later.
+//
+// zoom 1 fills the screen. Below 1 more of the photo shows, and a blurred copy of it fills the rest. crop() works
+// out what is visible; the background, the frame in the panel and readability() all use it.
 //
 // Text over the photo: `shade` holds how bright each part of the photo is (24 × 24 samples). From it and from
 // where the day counter sits on this screen, readability() picks dark or light text and how strong the soft wash
@@ -17,24 +20,20 @@
 (function () {
   const body = document.body;
   if (!body.classList.contains("matcha-home")) return;
-  const CACHE_KEY = "lulu-dengdeng-home-theme";
+  const site = window.LULU_THEME;
+  const STYLES = site.styles;
+  const film = document.createElement("div");
+  film.className = "home-film";
+  film.setAttribute("aria-hidden", "true");
+  body.append(film);
   const DEFAULT_PHOTO = "assets/home/home-bg.jpg";
-  const DEFAULT = { style: "matcha", photo_key: null, photo: null, focus: [50, 38], blur: 2, veil: 1, clock: { font: "auto", color: null } };
+  const DEFAULT = { style: "matcha", photo_key: null, photo: null, focus: [50, 38], zoom: 1, blur: 2, veil: 1, clock: { font: "auto", color: null } };
   const BLUR = ["0px", "3px", "9px"];
   // 底片 更明显 / 适中 / 更淡: contrast to aim for (a bit above 3, 4.5 and 7, because the samples miss small
   // highlights), and a faint wash over the whole photo
   const CONTRAST = [4.6, 6, 8.5];
   const BASE_WASH = [0, 0.06, 0.24];
   const GRID = 24;
-  // name, colour of the phone's status bar, and the little swatch in the panel: background, text, font
-  const STYLES = {
-    matcha: ["抹茶", "#526b48", "#dfe8d4", "#55704c"],
-    editorial: ["画报", "#e8e5de", "#e8e5de", "#1f201c", "700 21px Helvetica,Arial,sans-serif"],
-    album: ["旧相册", "#7a2533", "#eadcc6", "#7a2533"],
-    noir: ["夜色", "#10131a", "#10131a", "#ecd4a4"],
-    blush: ["樱粉", "#a8475e", "#f4dfdb", "#96394f"]
-  };
-
   // Number fonts: name, family, weight, size next to the normal one, letter spacing. They come from Google Fonts
   // like the rest of the site's, cut down to the ten digits (a few KB each), and only the one in use is loaded.
   const FONTS = {
@@ -50,7 +49,7 @@
   };
   const COLORS = [["墨绿", "#2f4a2c"], ["藏青", "#1f3a5f"], ["酒红", "#7a2533"], ["黑", "#1f201c"], ["玫粉", "#d9577a"], ["橘", "#d9722e"], ["金", "#d6b47a"], ["奶白", "#fbf6ea"]];
 
-  // Brightness (0-1) of each style's own text and wash, and what its photo filter does to brightness.
+  // Brightness (0-1) of each style's own text and wash, and what its photo filter (--tone) does to brightness.
   const INKS = {
     matcha: { ink: 0.26, wash: 0.96, tone: 1.04 },
     editorial: { ink: 0.19, wash: 0.94, tone: 0.99 },
@@ -61,18 +60,8 @@
   const LIGHT_INK = 0.93, DARK_WASH = 0.07;
   const phone = matchMedia("(max-width:760px)");
 
-  function readCache() {
-    try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch { return null; }
-  }
-  function writeCache(theme) {
-    try {
-      if (theme) localStorage.setItem(CACHE_KEY, JSON.stringify(theme));
-      else localStorage.removeItem(CACHE_KEY);
-    } catch {}
-  }
-
   const isDefault = theme => !theme || (theme.style === DEFAULT.style && !theme.photo
-    && String(theme.focus) === String(DEFAULT.focus) && theme.blur === DEFAULT.blur && theme.veil === DEFAULT.veil
+    && String(theme.focus) === String(DEFAULT.focus) && (theme.zoom ?? 1) === 1 && theme.blur === DEFAULT.blur && theme.veil === DEFAULT.veil
     && !theme.clock?.color); // another number font alone leaves the rest of the built-in page as it is
 
   /* ---------- readable text on any photo ---------- */
@@ -81,16 +70,67 @@
   // How much brighter a is than b (below 1 when it is darker).
   const ratioOf = (a, b) => (linear(a) + 0.05) / (linear(b) + 0.05);
 
-  // The darkest and brightest spots of the photo inside a box given in fractions of the screen.
+  // Focus is a fraction of the available travel, as in CSS background-position.
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const BUFFER = 72;
+  function crop(theme) {
+    const ratio = theme.shade.ratio;
+    const cover = Math.max(innerWidth / ratio, innerHeight);
+    const min = Math.max(0.1, Math.min(innerWidth / ratio, innerHeight) / cover);
+    const zoom = clamp(theme.zoom ?? 1, min, 3);
+    const layer = (height, pad) => {
+      const width = height * ratio;
+      const offset = (space, focus) => space * (space > 0 ? 0.5 : focus / 100) - pad;
+      return {
+        width, height,
+        x: offset(innerWidth + pad * 2 - width, theme.focus[0]),
+        y: offset(innerHeight + pad * 2 - height, theme.focus[1])
+      };
+    };
+    // The untouched home page uses an oversized pseudo-element to hide the blur edges.
+    const expanded = pad => layer(Math.max((innerWidth + 2 * pad) / ratio, innerHeight + 2 * pad), pad);
+    const front = isDefault(theme) ? expanded(40) : layer(cover * zoom, 0);
+    const back = expanded(BUFFER);
+    const horizontal = front.width < innerWidth - 0.01;
+    const gap = horizontal ? front.x : front.y;
+    const fade = gap > 0.01 ? Math.min(64, Math.min(front.width, front.height) * 0.14, gap * 2) : 0;
+    return { front, back, min, zoom, horizontal, gap, fade };
+  }
+
+  function positionFilm(theme) {
+    const { front, horizontal, gap, fade } = crop(theme);
+    film.style.backgroundSize = `${front.width}px ${front.height}px`;
+    film.style.backgroundPosition = `${front.x}px ${front.y}px`;
+    const mask = fade ? `linear-gradient(to ${horizontal ? "right" : "bottom"},transparent ${gap}px,#000 ${gap + fade}px,#000 calc(100% - ${gap + fade}px),transparent calc(100% - ${gap}px))` : "none";
+    film.style.webkitMaskImage = film.style.maskImage = mask;
+  }
+
   function shadesIn(theme, box) {
-    const screen = innerWidth / innerHeight, { ratio, map } = theme.shade, tone = INKS[theme.style].tone;
-    const seenX = Math.min(1, screen / ratio), seenY = Math.min(1, ratio / screen); // background-size: cover
-    const fromX = (1 - seenX) * theme.focus[0] / 100, fromY = (1 - seenY) * theme.focus[1] / 100;
-    const cell = (at, from, seen) => Math.max(0, Math.min(GRID - 1, Math.floor((from + at * seen) * GRID)));
+    const { front, back, fade, horizontal } = crop(theme);
+    const { map } = theme.shade, { tone } = INKS[theme.style];
+    const cell = n => clamp(Math.floor(n * GRID), 0, GRID - 1);
+    function sample(layer, x, y) {
+      const col = cell((x - layer.x) / layer.width), row = cell((y - layer.y) / layer.height);
+      return parseInt(map.slice((row * GRID + col) * 2, (row * GRID + col) * 2 + 2), 16) / 255;
+    }
+    // Sample in screen space so the feathered margin and blurred fill count in proportion.
     const values = [];
-    for (let y = cell(box.top, fromY, seenY); y <= cell(box.bottom, fromY, seenY); y += 1) {
-      for (let x = cell(box.left, fromX, seenX); x <= cell(box.right, fromX, seenX); x += 1) {
-        values.push(Math.min(1, parseInt(map.substr((y * GRID + x) * 2, 2), 16) / 255 * tone));
+    for (let row = 0; row <= GRID; row += 1) {
+      const y = (box.top + (box.bottom - box.top) * row / GRID) * innerHeight;
+      for (let col = 0; col <= GRID; col += 1) {
+        const x = (box.left + (box.right - box.left) * col / GRID) * innerWidth;
+        const edge = horizontal ? Math.min(x - front.x, front.x + front.width - x)
+          : Math.min(y - front.y, front.y + front.height - y);
+        const alpha = fade ? clamp(edge / fade, 0, 1) : 1;
+        let value = sample(front, x, y) * alpha;
+        if (alpha < 1) {
+          let blurred = 0;
+          for (const dx of [-32, 0, 32]) {
+            for (const dy of [-32, 0, 32]) blurred += sample(back, x + dx, y + dy);
+          }
+          value += blurred / 9 * (1 - alpha);
+        }
+        values.push(Math.min(1, value * tone));
       }
     }
     values.sort((a, b) => a - b);
@@ -163,6 +203,7 @@
   let shown = null; // the look on the page right now
 
   function fitText() {
+    if (shown) positionFilm(shown);
     const read = shown && readability(shown);
     body.classList.toggle("photo-dark", Boolean(read && read.dark));
     ["--wash-clock", "--wash-top"].forEach((name, index) => {
@@ -187,16 +228,19 @@
   }
 
   function apply(theme) {
-    const on = !isDefault(theme) && Object.hasOwn(STYLES, theme.style) && Boolean(theme.shade);
-    const style = on ? theme.style : "matcha";
+    const on = !isDefault(theme) && Object.hasOwn(STYLES, theme.style);
+    const measured = on && theme.shade?.ratio > 0 && theme.shade.map?.length === GRID * GRID * 2;
+    site.preview(theme);
+    const style = document.documentElement.dataset.style;
     body.classList.toggle("home-themed", on);
     body.classList.toggle("home-styled", style !== "matcha");
-    body.dataset.homeStyle = style;
+    body.style.setProperty("--film-buffer", BUFFER + "px");
+    body.classList.toggle("film-ready", Boolean(measured));
     const set = (name, value) => (value ? body.style.setProperty(name, value) : body.style.removeProperty(name));
     set("--home-photo", on && theme.photo ? `url("${theme.photo}")` : "");
-    set("--home-focus", on ? `${theme.focus[0]}% ${theme.focus[1]}%` : "");
+    set("--home-focus", on && theme.focus ? `${theme.focus[0]}% ${theme.focus[1]}%` : "");
     set("--home-blur", on ? BLUR[theme.blur] : "");
-    set("--wash-base", on ? String(BASE_WASH[theme.veil]) : "");
+    set("--wash-base", on ? String(measured ? BASE_WASH[theme.veil] : 0.85) : "");
     const fontKey = theme && Object.hasOwn(FONTS, theme.clock?.font) ? theme.clock.font : "auto";
     const [, family, weight, scale, spacing] = FONTS[fontKey];
     loadFont(fontKey);
@@ -205,13 +249,17 @@
     set("--clock-weight", family ? String(weight) : "");
     set("--clock-scale", family ? String(scale) : "");
     set("--clock-spacing", family ? spacing : "");
-    shown = on ? theme : null;
+    shown = measured ? theme : null;
     fitText();
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", STYLES[style][1]);
   }
 
-  let saved = readCache(); // the look in use (null = the built-in one)
-  try { apply(saved); } catch { saved = null; writeCache(null); apply(null); }
+  function restore() {
+    try { apply(site.saved); } catch { apply(null); }
+  }
+  restore();
+  window.addEventListener("themechange", () => {
+    if (!body.classList.contains("theme-open")) restore();
+  });
 
   let frame = 0;
   const queueFit = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fitText); };
@@ -233,7 +281,7 @@
     toggle.type = "button";
     toggle.className = "theme-toggle";
     toggle.textContent = "◐ 换装";
-    toggle.title = "更换首页的底片、风格和倒计时";
+    toggle.title = "更换全站风格、首页底片和倒计时";
     toggle.setAttribute("aria-expanded", "false");
 
     const panel = document.createElement("section");
@@ -244,14 +292,15 @@
       <div class="theme-scroll">
         <h2>换装</h2>
         <div class="theme-photo-row">
-          <button type="button" class="theme-focus" aria-label="底片要露出来的位置，可用方向键移动"><img alt=""><i aria-hidden="true"></i></button>
+          <button type="button" class="theme-focus" aria-label="底片取景框，用方向键移动，加减键缩放"><img alt=""><i aria-hidden="true"></i></button>
           <div class="theme-photo-buttons">
             <button type="button" class="plain" data-do="upload">上传照片</button>
             <button type="button" class="plain" data-do="wall" aria-expanded="false">从照片墙选</button>
             <button type="button" class="plain" data-do="original">用原来的底片</button>
           </div>
         </div>
-        <p class="theme-hint">点左边的小图，选出一定要露出来的位置，比如脸。</p>
+        <label class="theme-zoom">缩放<input type="range" min="0.1" max="3" step="0.05" aria-label="底片缩放"><output></output></label>
+        <p class="theme-hint">拖动取景框或点小图移动，用滚轮或双指缩放。</p>
         <input type="file" accept="image/*" hidden>
         <div class="theme-wall" hidden></div>
         <div class="theme-steps">
@@ -274,7 +323,8 @@
 
     const $ = selector => panel.querySelector(selector);
     const status = $(".theme-status"), fileInput = $("input[type=file]"), wall = $(".theme-wall");
-    const focusBox = $(".theme-focus"), focusImage = focusBox.querySelector("img"), focusDot = focusBox.querySelector("i");
+    const focusBox = $(".theme-focus"), focusImage = focusBox.querySelector("img"), focusFrame = focusBox.querySelector("i");
+    const slider = $(".theme-zoom input"), scaleLabel = $(".theme-zoom output");
     const button = name => $(`[data-do="${name}"]`);
     const say = text => { status.textContent = text; };
     const explain = error => (error instanceof TypeError ? "无法连接，请检查网络后再试。" : error.message);
@@ -325,10 +375,20 @@
     colorInput.addEventListener("input", () => setColor(colorInput.value.toLowerCase()));
     colorRow.append(ownColor);
 
-    function placeDot() {
-      if (!focusImage.naturalWidth) return;
-      focusDot.style.left = `${focusImage.offsetLeft + focusImage.offsetWidth * draft.focus[0] / 100}px`;
-      focusDot.style.top = `${focusImage.offsetTop + focusImage.offsetHeight * draft.focus[1] / 100}px`;
+    function placeFrame() {
+      if (!draft) return;
+      const { front, min, zoom } = crop(draft);
+      // The last slider tick snaps to contain, even when the two ratios are not a multiple of .05.
+      slider.min = Math.floor(min * 20 + 1e-8) / 20;
+      slider.value = Math.max(Number(slider.min), draft.zoom);
+      scaleLabel.textContent = Math.round(zoom * 100) + "%";
+      slider.setAttribute("aria-valuetext", scaleLabel.textContent);
+      const image = focusImage.getBoundingClientRect(), box = focusBox.getBoundingClientRect();
+      const sx = image.width / front.width, sy = image.height / front.height;
+      focusFrame.style.left = image.left - box.left + Math.max(0, -front.x) * sx + "px";
+      focusFrame.style.top = image.top - box.top + Math.max(0, -front.y) * sy + "px";
+      focusFrame.style.width = Math.min(image.width, innerWidth * sx) + "px";
+      focusFrame.style.height = Math.min(image.height, innerHeight * sy) + "px";
     }
 
     // Put the draft on the page and mark the current choices.
@@ -346,7 +406,7 @@
       button("original").hidden = !draft.photo;
       const src = draft.photo || DEFAULT_PHOTO;
       if (focusImage.getAttribute("src") !== src) focusImage.src = src;
-      placeDot();
+      placeFrame();
     }
 
     async function open() {
@@ -357,7 +417,8 @@
         defaultShade = shadeOf(original, original.naturalWidth, original.naturalHeight);
       }
       if (draft) return;
-      draft = { ...(saved || DEFAULT), focus: [...(saved || DEFAULT).focus] };
+      const saved = site.saved || DEFAULT;
+      draft = { ...DEFAULT, ...saved, focus: [...(saved.focus || DEFAULT.focus)] };
       draft.clock = { ...DEFAULT.clock, ...draft.clock };
       if (!draft.photo) draft.shade = defaultShade;
       Object.keys(FONTS).forEach(loadFont); // for the samples
@@ -371,6 +432,8 @@
     }
 
     function close() {
+      choosing += 1;
+      pointers.clear();
       draft = null;
       panel.hidden = true;
       wall.hidden = true;
@@ -381,10 +444,11 @@
     }
 
     toggle.addEventListener("click", open);
-    focusImage.addEventListener("load", () => { if (draft) placeDot(); });
-    button("cancel").addEventListener("click", () => { close(); apply(saved); });
+    focusImage.addEventListener("load", placeFrame);
+    window.addEventListener("resize", placeFrame);
+    button("cancel").addEventListener("click", () => { close(); restore(); });
     document.addEventListener("keydown", event => {
-      if (event.key === "Escape" && draft && !button("save").disabled) { close(); apply(saved); }
+      if (event.key === "Escape" && draft && !button("save").disabled) { close(); restore(); }
     });
     panel.querySelectorAll("[data-step] button").forEach(choice => choice.addEventListener("click", () => {
       draft[choice.parentElement.dataset.step] = Number(choice.dataset.value);
@@ -393,21 +457,78 @@
 
     /* ---------- which part of the photo stays in view ---------- */
 
-    const clamp = value => Math.round(Math.max(0, Math.min(100, value)) * 10) / 10;
-    function pickFocus(event) {
-      const box = focusImage.getBoundingClientRect();
-      if (!box.width || !box.height) return;
-      draft.focus = [clamp((event.clientX - box.left) / box.width * 100), clamp((event.clientY - box.top) / box.height * 100)];
-      show();
+    function reframe() {
+      apply(draft);
+      placeFrame();
     }
-    focusBox.addEventListener("pointerdown", event => { focusBox.setPointerCapture(event.pointerId); pickFocus(event); });
-    focusBox.addEventListener("pointermove", event => { if (focusBox.hasPointerCapture(event.pointerId)) pickFocus(event); });
+
+    function zoomTo(value) {
+      if (!draft || slider.disabled) return;
+      draft.zoom = clamp(Math.round(value * 20) / 20, Number(slider.min), 3);
+      reframe();
+    }
+    slider.addEventListener("input", () => zoomTo(Number(slider.value)));
+    focusBox.addEventListener("wheel", event => {
+      event.preventDefault();
+      if (event.deltaY) zoomTo(Number(slider.value) - Math.sign(event.deltaY) * 0.05);
+    }, { passive: false });
+
+    const pointers = new Map();
+    let drag, pinch;
+    function distance() {
+      const [a, b] = pointers.values();
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    }
+
+    function startDrag(event, resume) {
+      const frame = focusFrame.getBoundingClientRect();
+      const dx = event.clientX - frame.left - frame.width / 2, dy = event.clientY - frame.top - frame.height / 2;
+      const inside = resume || (Math.abs(dx) <= frame.width / 2 && Math.abs(dy) <= frame.height / 2);
+      drag = { dx: inside ? dx : 0, dy: inside ? dy : 0, tap: !inside };
+    }
+
+    function moveFrame(event) {
+      const image = focusImage.getBoundingClientRect(), frame = focusFrame.getBoundingClientRect();
+      const travelX = image.width - frame.width, travelY = image.height - frame.height;
+      const percent = fraction => Math.round(clamp(fraction, 0, 1) * 1000) / 10;
+      if (travelX > 0.1) draft.focus[0] = percent((event.clientX - drag.dx - image.left - frame.width / 2) / travelX);
+      if (travelY > 0.1) draft.focus[1] = percent((event.clientY - drag.dy - image.top - frame.height / 2) / travelY);
+      reframe();
+    }
+
+    focusBox.addEventListener("pointerdown", event => {
+      if (!draft || slider.disabled || event.button !== 0 || pointers.size >= 2) return;
+      focusBox.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, event);
+      if (pointers.size === 1) startDrag(event, false);
+      else pinch = { distance: Math.max(1, distance()), zoom: crop(draft).zoom };
+    });
+    focusBox.addEventListener("pointermove", event => {
+      if (!pointers.has(event.pointerId) || !draft || slider.disabled) return;
+      pointers.set(event.pointerId, event);
+      if (pointers.size === 2) zoomTo(pinch.zoom * distance() / pinch.distance);
+      else moveFrame(event);
+    });
+    function endDrag(event) {
+      if (!pointers.delete(event.pointerId)) return;
+      if (pointers.size) startDrag(pointers.values().next().value, true);
+      else if (drag.tap && event.type === "pointerup" && draft && !slider.disabled) moveFrame(event);
+    }
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) focusBox.addEventListener(type, endDrag);
+
     focusBox.addEventListener("keydown", event => {
+      if (["+", "=", "-"].includes(event.key)) {
+        event.preventDefault();
+        zoomTo(Number(slider.value) + (event.key === "-" ? -0.05 : 0.05));
+        return;
+      }
       const move = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[event.key];
       if (!move) return;
       event.preventDefault();
-      draft.focus = [clamp(draft.focus[0] + move[0]), clamp(draft.focus[1] + move[1])];
-      show();
+      const { front } = crop(draft);
+      if (front.width > innerWidth + 0.01) draft.focus[0] = clamp(draft.focus[0] + move[0], 0, 100);
+      if (front.height > innerHeight + 0.01) draft.focus[1] = clamp(draft.focus[1] + move[1], 0, 100);
+      reframe();
     });
 
     /* ---------- choosing a photo ---------- */
@@ -457,7 +578,7 @@
         const { blob, shade } = await toBackground(await getFile());
         if (!draft || turn !== choosing) return;
         // A photo someone just picked is meant to be seen, so it starts out sharp.
-        Object.assign(draft, { photo_key: null, photo: URL.createObjectURL(blob), blob, shade, focus: [50, 40], blur: draft.photo ? draft.blur : 0 });
+        Object.assign(draft, { photo_key: null, photo: URL.createObjectURL(blob), blob, shade, focus: [50, 40], zoom: 1, blur: draft.photo ? draft.blur : 0 });
         say("");
         show();
       } catch (error) {
@@ -473,7 +594,7 @@
     });
     button("original").addEventListener("click", () => {
       choosing += 1;
-      Object.assign(draft, { photo_key: null, photo: null, blob: null, shade: defaultShade, focus: [...DEFAULT.focus], blur: DEFAULT.blur });
+      Object.assign(draft, { photo_key: null, photo: null, blob: null, shade: defaultShade, focus: [...DEFAULT.focus], zoom: 1, blur: DEFAULT.blur });
       say("");
       show();
     });
@@ -533,7 +654,7 @@
     }
 
     function busy(on) {
-      panel.querySelectorAll("button").forEach(item => { item.disabled = on; });
+      panel.querySelectorAll("button, input").forEach(item => { item.disabled = on; });
     }
 
     button("save").addEventListener("click", async () => {
@@ -547,14 +668,14 @@
           draft.blob = null; // if the next step fails, saving again doesn't upload it twice
         }
         say("正在保存…");
-        const { style, photo_key, focus, blur, veil, shade, clock } = draft;
-        const result = await send("/api/home-theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ style, photo_key, focus, blur, veil, shade, clock }) }, "没有保存成功，请稍后再试");
-        saved = result.theme;
-        writeCache(saved);
+        const { style, photo_key, focus, zoom, blur, veil, shade, clock } = draft;
+        const result = await send("/api/home-theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ style, photo_key, focus, zoom, blur, veil, shade, clock }) }, "没有保存成功，请稍后再试");
+        if (!result.theme) throw new Error("没有保存成功，请稍后再试");
+        site.commit(result.theme);
         // Keep showing the local copy until the stored one has loaded, so the background doesn't blink.
         const preload = new Image();
-        preload.onload = () => { if (!draft) apply(saved); };
-        if (saved.photo) preload.src = saved.photo;
+        preload.onload = () => { if (!draft) restore(); };
+        if (site.saved.photo) preload.src = site.saved.photo;
         busy(false);
         close();
       } catch (error) {
@@ -564,14 +685,13 @@
     });
 
     button("reset").addEventListener("click", async () => {
-      if (!confirm("恢复成原来的底片和抹茶风格吗？\n两个人看到的首页都会变回默认的样子。")) return;
+      if (!confirm("恢复成原来的底片和抹茶风格吗？\n全站风格和首页底片都会恢复默认。")) return;
       busy(true);
       choosing += 1;
       say("正在恢复…");
       try {
         await send("/api/home-theme", { method: "DELETE" }, "没有恢复成功，请稍后再试");
-        saved = null;
-        writeCache(null);
+        site.commit(null);
         busy(false);
         close();
         apply(null);
@@ -580,19 +700,5 @@
         say(explain(error));
       }
     });
-
-    /* ---------- the look the other one may have chosen ---------- */
-
-    api.request("/api/home-theme", { cache: "no-store" })
-      .then(response => (response.ok ? response.json() : null))
-      .then(data => {
-        if (!data) return;
-        const theme = data.theme && Object.hasOwn(STYLES, data.theme.style) ? data.theme : null;
-        if (JSON.stringify(theme) === JSON.stringify(saved)) return;
-        saved = theme;
-        writeCache(saved);
-        if (!draft) apply(saved);
-      })
-      .catch(() => {});
   });
 })();
