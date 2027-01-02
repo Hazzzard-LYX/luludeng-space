@@ -1794,7 +1794,7 @@ const MAX_HOME_PHOTO_BYTES = 10 * 1024 * 1024;
 function publicHomeTheme(url, theme) {
   if (!theme) return null;
   const photo = theme.photo ? `${url.origin}${HOME_THEME_FILE_PREFIX}${theme.photo}` : null;
-  return { style: theme.style, photo_key: theme.photo || null, photo, focus: theme.focus, blur: theme.blur, veil: theme.veil, shade: theme.shade, clock: theme.clock };
+  return { style: theme.style, photo_key: theme.photo || null, photo, focus: theme.focus, zoom: theme.zoom ?? 1, blur: theme.blur, veil: theme.veil, shade: theme.shade, clock: theme.clock };
 }
 
 async function readHomeTheme(env) {
@@ -1809,8 +1809,8 @@ async function getHomeTheme(request, env, url) {
   return json(request, env, { ...saved, theme: publicHomeTheme(url, saved.theme) });
 }
 
-// { style, photo_key, focus: [x, y], blur, veil, shade, clock } — focus is the point of the photo (in %) that stays in
-// view when the screen crops it; blur and veil are steps 0-2; shade ({ ratio, map }) says how bright each part of
+// { style, photo_key, focus: [x, y], zoom, blur, veil, shade, clock } — focus is the point of the photo (in %) that stays in
+// view when the screen crops it; zoom is 1 when the photo fills the screen; blur and veil are steps 0-2; shade ({ ratio, map }) says how bright each part of
 // the photo is, so the page can choose dark or light text over it without reading the picture; clock
 // ({ font, color: "#rrggbb" or null }) is the day counter's own look and may be left out.
 async function saveHomeTheme(request, env, url, user) {
@@ -1824,11 +1824,13 @@ async function saveHomeTheme(request, env, url, user) {
   const style = cleanString(body.style);
   const photo = body.photo_key == null ? null : cleanString(body.photo_key);
   const focus = Array.isArray(body.focus) ? body.focus.map(Number) : [];
+  const zoom = body.zoom === undefined ? 1 : body.zoom;
   const blur = Number(body.blur), veil = Number(body.veil);
   const ratio = Number(body.shade?.ratio), map = cleanString(body.shade?.map);
   const isStep = value => Number.isInteger(value) && value >= 0 && value <= 2;
   if (!HOME_STYLES.has(style)) return json(request, env, { error: "没有这种风格" }, 400);
-  if (focus.length !== 2 || !focus.every(value => value >= 0 && value <= 100) || !isStep(blur) || !isStep(veil)
+  if (!Number.isFinite(zoom) || zoom < 0.1 || zoom > 3
+    || focus.length !== 2 || !focus.every(value => value >= 0 && value <= 100) || !isStep(blur) || !isStep(veil)
     || !(ratio >= 0.05 && ratio <= 20) || !HOME_SHADE_MAP.test(map)) {
     return json(request, env, { error: "底片设置无效" }, 400);
   }
@@ -1840,7 +1842,7 @@ async function saveHomeTheme(request, env, url, user) {
   if (photo !== null && (!HOME_PHOTO_KEY.test(photo) || !(await env.PHOTOS.head(photo)))) {
     return json(request, env, { error: "没有找到这张底片，请重新选一次" }, 400);
   }
-  const theme = { version: 1, style, photo, focus: focus.map(value => Math.round(value * 10) / 10), blur, veil, shade: { ratio: Math.round(ratio * 1000) / 1000, map }, clock: { font, color } };
+  const theme = { version: 1, style, photo, zoom, focus: focus.map(value => Math.round(value * 10) / 10), blur, veil, shade: { ratio: Math.round(ratio * 1000) / 1000, map }, clock: { font, color } };
   await env.DB.prepare(`
     INSERT INTO site_layouts (page, layout, updated_by, updated_at) VALUES (?1, ?2, ?3, ?4)
     ON CONFLICT(page) DO UPDATE SET layout = excluded.layout, updated_by = excluded.updated_by, updated_at = excluded.updated_at

@@ -206,6 +206,7 @@ function setView(next) {
 function renderHome() {
   const ordered = orderedMessages();
   renderHomeNote(ordered);
+  readSummary.classList.toggle("is-error", loadState === "failed");
   if (!ordered.length) {
     readSummary.textContent = loadState === "failed" ? `${emptyText()}，点这里再试一次` : emptyText();
     return;
@@ -237,6 +238,7 @@ function renderToc() {
   if (!ordered.length) {
     const note = element("li", "toc-empty", loadState === "ok" ? "还没有写过留言，下一页留给我们。" : emptyText());
     if (loadState === "failed") {
+      note.classList.add("is-error");
       const retry = element("button", "toc-retry", "再试一次");
       retry.type = "button";
       retry.addEventListener("click", loadMessages);
@@ -663,12 +665,14 @@ messageForm.addEventListener("submit", async event => {
   const title = titleInput.value.trim().slice(0, MAX_TITLE_LENGTH);
   const button = messageForm.querySelector('button[type="submit"]');
   if (!text) {
+    messageStatus.classList.add("is-error");
     messageStatus.textContent = "先写下想说的话吧。";
     showComposePage(0, true);
     return;
   }
 
   button.disabled = true;
+  messageStatus.classList.remove("is-error");
   messageStatus.textContent = "正在把这句话写进笔记本……";
 
   try {
@@ -688,6 +692,7 @@ messageForm.addEventListener("submit", async event => {
     messageStatus.textContent = "写好了。";
     finishCompose(true);
   } catch (error) {
+    messageStatus.classList.add("is-error");
     messageStatus.textContent = error.message || "暂时无法保存，请检查网络后再试。";
   } finally {
     button.disabled = false;

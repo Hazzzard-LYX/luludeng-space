@@ -12,6 +12,10 @@
 
   const stage = document.getElementById("offline-map-stage");
   const modeLabel = document.getElementById("map-mode");
+  function showMode(text, error = false) {
+    modeLabel.classList.toggle("is-error", error);
+    modeLabel.textContent = text;
+  }
   const footprintButton = document.getElementById("add-footprint");
   const wishButton = document.getElementById("add-wish");
   const confirmButton = document.getElementById("confirm-location");
@@ -97,6 +101,19 @@
   map.createPane("china").style.zIndex = 250;
   map.createPane("cities").style.zIndex = 350;
   const canvas = L.canvas({ padding: 0.4 });
+  let colors = window.LULU_THEME.mapColors();
+  let land, provinces;
+  const landStyle = () => ({ color: colors.border, weight: 0.7, fillColor: colors.land, fillOpacity: 1 });
+  const provinceStyle = feature => /Line/.test(feature.geometry.type)
+    ? { color: colors.boundary, weight: 1, fill: false }
+    : { color: colors.province, weight: 0.8, fillColor: colors.china, fillOpacity: 1 };
+
+  window.addEventListener("stylechange", () => {
+    colors = window.LULU_THEME.mapColors();
+    land?.setStyle(landStyle);
+    provinces?.setStyle(provinceStyle);
+    drawCities();
+  });
 
   /* ---------- base map ---------- */
 
@@ -137,27 +154,25 @@
         .filter(feature => !replacedByChina.has(String(feature.id)))
         .map(unwrapDateLine);
 
-      L.geoJSON(countries, {
+      land = L.geoJSON(countries, {
         pane: "land",
         renderer: canvas,
         interactive: false,
-        style: { color: "#b7c4aa", weight: 0.7, fillColor: "#f4f2e6", fillOpacity: 1 }
+        style: landStyle
       }).addTo(map);
 
-      L.geoJSON(china, {
+      provinces = L.geoJSON(china, {
         pane: "china",
         renderer: canvas,
         interactive: false,
-        style: feature => /Line/.test(feature.geometry.type)
-          ? { color: "#9caf8e", weight: 1, fill: false }
-          : { color: "#a7b99a", weight: 0.8, fillColor: "#eef2e1", fillOpacity: 1 }
+        style: provinceStyle
       }).addTo(map);
     } catch (error) {
       console.error("map data failed to load", error);
-      modeLabel.textContent = "地图轮廓加载失败，图钉和搜索仍可使用";
+      showMode("地图轮廓加载失败，图钉和搜索仍可使用", true);
       return;
     }
-    if (!pendingId && !addingType) modeLabel.textContent = "搜索城市，或点击地图上的城市";
+    if (!pendingId && !addingType) showMode("搜索城市，或点击地图上的城市");
   }
 
   /* ---------- city dots and labels ---------- */
@@ -198,9 +213,9 @@
         pane: "cities",
         renderer: canvas,
         radius: city.r === 1 ? 3.6 : city.r === 2 ? 3 : city.r === 3 ? 2.4 : 2,
-        color: "#f8f6ec",
+        color: colors.ring,
         weight: 1,
-        fillColor: city.r === 1 ? "#5f7653" : "#8a9d7d",
+        fillColor: city.r === 1 ? colors.city : colors.town,
         fillOpacity: 1,
         bubblingMouseEvents: false
       });
@@ -374,9 +389,9 @@
             lastDeleted = { kind: "hidden", key };
           }
           await refreshPins();
-          modeLabel.textContent = `已从地图删除 ${place.name}，照片仍保留`;
+          showMode(`已从地图删除 ${place.name}，照片仍保留`);
         } catch (error) {
-          modeLabel.textContent = error.message;
+          showMode(error.message, true);
         }
       });
     }
@@ -399,16 +414,16 @@
 
   async function addPin(type, name, latlng) {
     if (!pinsReady) {
-      modeLabel.textContent = "地图图钉还在同步，请稍后再试";
+      showMode("地图图钉还在同步，请稍后再试");
       return;
     }
     try {
       await postJson("/api/pins", { name, type, lat: latlng.lat, lng: latlng.lng });
       lastDeleted = null;
       await refreshPins();
-      modeLabel.textContent = `已添加${type === "footprint" ? "足迹" : "愿望"}：${name}`;
+      showMode(`已添加${type === "footprint" ? "足迹" : "愿望"}：${name}`);
     } catch (error) {
-      modeLabel.textContent = error.message;
+      showMode(error.message, true);
     }
   }
 
@@ -417,7 +432,7 @@
   function setPending(latlng, name) {
     pendingPoint = { lat: latlng.lat, lng: latlng.lng, name };
     confirmButton.disabled = false;
-    modeLabel.textContent = name ? `已选择 ${name}，可以确认足迹` : "位置已选择，可以确认足迹";
+    showMode(name ? `已选择 ${name}，可以确认足迹` : "位置已选择，可以确认足迹");
     render();
   }
 
@@ -456,9 +471,9 @@
     addingType = type;
     footprintButton.classList.toggle("active", type === "footprint");
     wishButton.classList.toggle("active", type === "wish");
-    modeLabel.textContent = type
+    showMode(type
       ? `点击城市或地图添加${type === "footprint" ? "绿色足迹" : "红色愿望"}`
-      : "搜索城市，或点击地图上的城市";
+      : "搜索城市，或点击地图上的城市");
     stage.classList.toggle("adding", Boolean(type));
   }
 
@@ -486,21 +501,21 @@
     try {
       if (lastDeleted && lastDeleted.kind === "pin") {
         await postJson("/api/pins/restore", { id: lastDeleted.id });
-        modeLabel.textContent = "已恢复刚才删除的地点";
+        showMode("已恢复刚才删除的地点");
       } else if (lastDeleted && lastDeleted.kind === "hidden") {
         await api(`/api/pins/hidden?key=${encodeURIComponent(lastDeleted.key)}`, { method: "DELETE" });
-        modeLabel.textContent = "已恢复刚才删除的地点";
+        showMode("已恢复刚才删除的地点");
       } else if (pins.length) {
         const newest = pins[pins.length - 1];
         await api(`/api/pins?id=${encodeURIComponent(newest.id)}`, { method: "DELETE" });
-        modeLabel.textContent = `已撤销：${newest.name}`;
+        showMode(`已撤销：${newest.name}`);
       } else {
         return;
       }
       lastDeleted = null;
       await refreshPins();
     } catch (error) {
-      modeLabel.textContent = error.message;
+      showMode(error.message, true);
     }
   });
 
@@ -510,9 +525,9 @@
       await api("/api/pins?all=1", { method: "DELETE" });
       lastDeleted = null;
       await refreshPins();
-      modeLabel.textContent = "已清空自定义足迹和愿望";
+      showMode("已清空自定义足迹和愿望");
     } catch (error) {
-      modeLabel.textContent = error.message;
+      showMode(error.message, true);
     }
   });
 
@@ -630,7 +645,7 @@
     document.querySelector(".map-actions").hidden = true;
     stage.classList.add("adding");
     if (!autoPlacePending()) {
-      modeLabel.textContent = "搜索城市，或在地图上点击位置";
+      showMode("搜索城市，或在地图上点击位置");
       if (pendingAddress) searchInput.value = pendingAddress;
     }
 
@@ -677,7 +692,7 @@
       render();
     })
     .catch(error => {
-      modeLabel.textContent = error.message || "地图图钉暂时无法同步";
+      showMode(error.message || "地图图钉暂时无法同步", true);
     });
   // Pick up pins added on the other device when coming back to this tab.
   document.addEventListener("visibilitychange", () => {

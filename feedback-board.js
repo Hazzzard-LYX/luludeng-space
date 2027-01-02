@@ -220,7 +220,7 @@
       render(Array.isArray(result.items) ? result.items : [], Array.isArray(result.deletedLog) ? result.deletedLog : []);
     } catch {
       feedbackList.innerHTML = "";
-      feedbackList.append(element("li", "feedback-empty", "暂时无法加载，请检查网络后再试。"));
+      feedbackList.append(element("li", "feedback-empty is-error", "暂时无法加载，请检查网络后再试。"));
     }
   }
 
@@ -235,6 +235,7 @@
       if (!response.ok) throw new Error(result.error || "操作失败");
       await loadFeedback();
     } catch (error) {
+      feedbackStatus.classList.add("is-error");
       feedbackStatus.textContent = error.message || "操作失败，请稍后再试。";
     }
   }
@@ -246,6 +247,7 @@
       if (!response.ok) throw new Error(result.error || "删除失败");
       await loadFeedback();
     } catch (error) {
+      feedbackStatus.classList.add("is-error");
       feedbackStatus.textContent = error.message || "删除失败，请稍后再试。";
     }
   }
@@ -256,12 +258,14 @@
     const type = feedbackType.value;
     const button = feedbackForm.querySelector('button[type="submit"]');
     if (!content) {
+      feedbackStatus.classList.add("is-error");
       feedbackStatus.textContent = "先写下想反馈的内容吧。";
       feedbackContent.focus();
       return;
     }
 
     button.disabled = true;
+    feedbackStatus.classList.remove("is-error");
     feedbackStatus.textContent = "正在提交……";
     try {
       const response = await window.LULU_API.request(feedbackApiUrl, {
@@ -275,6 +279,7 @@
       feedbackStatus.textContent = "提交好了。";
       await loadFeedback();
     } catch (error) {
+      feedbackStatus.classList.add("is-error");
       feedbackStatus.textContent = error.message || "暂时无法提交，请检查网络后再试。";
     } finally {
       button.disabled = false;
