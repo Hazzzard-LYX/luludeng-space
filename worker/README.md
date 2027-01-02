@@ -61,6 +61,14 @@ Worker 不只依赖 Access 拦截：每个请求都会校验 Access 附带的 `C
 - `DELETE /api/feedback?id=<id>&reason=<理由>`：软删除，`reason` 必填（最多 100 字符），删除人、时间和理由会保留在 `deletedLog` 里。恢复：
   `UPDATE feedback_items SET visible = 1, deleted_by = NULL, deleted_at = NULL, deleted_reason = NULL WHERE id = '<id>';`
 
+### 首页换装（底片和风格）
+
+- `GET /api/home-theme`：`{"theme": {"style", "photo", "photo_key", "focus", "blur", "veil", "shade"}}`，没有换过时 `theme` 是 `null`。两个人共用一份，存在 `site_layouts` 表里（`page = "home-theme"`），不需要单独的表。
+- `POST /api/home-theme/photo?filename=home.jpg`：请求体是底片原始字节，最大 10MB，返回 `photo_key`。网页会先把照片缩小到 2048px 以内。
+- `POST /api/home-theme`：保存。`style` 是 `matcha` / `editorial` / `album` / `noir` / `blush`；`photo_key` 为 `null` 时用原来的底片；`focus` 是一定要露出来的位置（百分比）；`blur`、`veil` 是 0-2；`shade` 是照片各处的明暗，网页用它决定上面的字用深色还是浅色；`clock` 是倒计时的样子 `{"font", "color"}`，可以不传，`font` 是 `auto` / `classic` / `magazine` / `thin` / `bold` / `round` / `hand` / `script` / `typewriter`，`color` 是 `#rrggbb` 或 `null`（自动）。
+- `DELETE /api/home-theme`：恢复默认。换下来的底片文件会留在 R2 的 `home/` 里。
+- `GET /api/home-theme/file/<key>`：读取正在用的底片。
+
 ### 地图足迹
 
 - `GET /api/places`：通过上传照片确认过的地点 `{"places": [{"name", "lat", "lng"}]}`。

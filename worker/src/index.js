@@ -24,6 +24,9 @@ const SHELF_UPDATE_PATH = "/api/shelf/update";
 const SHELF_COVER_PATH = "/api/shelf/cover";
 const SHELF_FILE_PREFIX = "/api/shelf/file/";
 const LAYOUT_PATH = "/api/layout";
+const HOME_THEME_PATH = "/api/home-theme";
+const HOME_THEME_PHOTO_PATH = "/api/home-theme/photo";
+const HOME_THEME_FILE_PREFIX = "/api/home-theme/file/";
 const TRIP_NOTE_PHOTOS_PATH = "/api/trip-notes/photos";
 const TRIP_NOTE_FILE_PREFIX = "/api/trip-notes/file/";
 const SESSION_PATH = "/api/session";
@@ -627,6 +630,8 @@ async function servePhotoFile(request, env, url) {
   headers.set("ETag", object.httpEtag);
   headers.set("Cache-Control", "private, max-age=31536000, immutable");
   headers.set("X-Content-Type-Options", "nosniff");
+  // 换装 (home-theme.js) reads a wall photo with fetch to shrink it into a home background.
+  Object.entries(corsHeaders(request, env)).forEach(([name, value]) => headers.set(name, value));
 
   if (!("body" in object) || !object.body) {
     return new Response(null, { status: 304, headers });
@@ -1774,6 +1779,113 @@ async function resetLayout(request, env, url) {
   return json(request, env, { ok: true });
 }
 
+/* ---------- home page look ---------- */
+
+// 换装 (home-theme.js): the home page's background photo and style, shared by both of us. It is one JSON row
+// in site_layouts (page = 'home-theme'), so it needs no table of its own; the photo is a web-sized copy in R2
+// under home/. DELETE goes back to the built-in photo in matcha green.
+const HOME_THEME_PAGE = "home-theme";
+const HOME_STYLES = new Set(["matcha", "editorial", "album", "noir", "blush"]);
+const HOME_CLOCK_FONTS = new Set(["auto", "classic", "magazine", "thin", "bold", "round", "hand", "script", "typewriter"]);
+const HOME_PHOTO_KEY = /^home\/[0-9a-f-]{36}\.(jpg|png|webp|gif|avif)$/;
+const HOME_SHADE_MAP = /^[0-9a-f]{1152}$/; // 24 × 24 brightness samples of the photo, two hex digits each
+const MAX_HOME_PHOTO_BYTES = 10 * 1024 * 1024;
+
+function publicHomeTheme(url, theme) {
+  if (!theme) return null;
+  const photo = theme.photo ? `${url.origin}${HOME_THEME_FILE_PREFIX}${theme.photo}` : null;
+  return { style: theme.style, photo_key: theme.photo || null, photo, focus: theme.focus, blur: theme.blur, veil: theme.veil, shade: theme.shade, clock: theme.clock };
+}
+
+async function readHomeTheme(env) {
+  const row = await env.DB.prepare("SELECT layout, updated_by, updated_at FROM site_layouts WHERE page = ?1").bind(HOME_THEME_PAGE).first();
+  let theme = null;
+  try { theme = row ? JSON.parse(row.layout) : null; } catch { theme = null; }
+  return { theme, updated_by: row ? row.updated_by : null, updated_at: row ? row.updated_at : null };
+}
+
+async function getHomeTheme(request, env, url) {
+  const saved = await readHomeTheme(env);
+  return json(request, env, { ...saved, theme: publicHomeTheme(url, saved.theme) });
+}
+
+// { style, photo_key, focus: [x, y], blur, veil, shade, clock } — focus is the point of the photo (in %) that stays in
+// view when the screen crops it; blur and veil are steps 0-2; shade ({ ratio, map }) says how bright each part of
+// the photo is, so the page can choose dark or light text over it without reading the picture; clock
+// ({ font, color: "#rrggbb" or null }) is the day counter's own look and may be left out.
+async function saveHomeTheme(request, env, url, user) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (bodyError) {
+    return jsonBodyError(request, env, bodyError);
+  }
+  if (!body || typeof body !== "object") return json(request, env, { error: "底片设置无效" }, 400);
+  const style = cleanString(body.style);
+  const photo = body.photo_key == null ? null : cleanString(body.photo_key);
+  const focus = Array.isArray(body.focus) ? body.focus.map(Number) : [];
+  const blur = Number(body.blur), veil = Number(body.veil);
+  const ratio = Number(body.shade?.ratio), map = cleanString(body.shade?.map);
+  const isStep = value => Number.isInteger(value) && value >= 0 && value <= 2;
+  if (!HOME_STYLES.has(style)) return json(request, env, { error: "没有这种风格" }, 400);
+  if (focus.length !== 2 || !focus.every(value => value >= 0 && value <= 100) || !isStep(blur) || !isStep(veil)
+    || !(ratio >= 0.05 && ratio <= 20) || !HOME_SHADE_MAP.test(map)) {
+    return json(request, env, { error: "底片设置无效" }, 400);
+  }
+  const font = body.clock?.font == null ? "auto" : cleanString(body.clock.font);
+  const color = body.clock?.color == null ? null : cleanString(body.clock.color).toLowerCase();
+  if (!HOME_CLOCK_FONTS.has(font) || (color !== null && !/^#[0-9a-f]{6}$/.test(color))) {
+    return json(request, env, { error: "倒计时的字体或颜色无效" }, 400);
+  }
+  if (photo !== null && (!HOME_PHOTO_KEY.test(photo) || !(await env.PHOTOS.head(photo)))) {
+    return json(request, env, { error: "没有找到这张底片，请重新选一次" }, 400);
+  }
+  const theme = { version: 1, style, photo, focus: focus.map(value => Math.round(value * 10) / 10), blur, veil, shade: { ratio: Math.round(ratio * 1000) / 1000, map }, clock: { font, color } };
+  await env.DB.prepare(`
+    INSERT INTO site_layouts (page, layout, updated_by, updated_at) VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT(page) DO UPDATE SET layout = excluded.layout, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+  `).bind(HOME_THEME_PAGE, JSON.stringify(theme), personOf(env, user) || null, new Date().toISOString()).run();
+  return json(request, env, { ok: true, theme: publicHomeTheme(url, theme) });
+}
+
+async function resetHomeTheme(request, env) {
+  await env.DB.prepare("DELETE FROM site_layouts WHERE page = ?1").bind(HOME_THEME_PAGE).run();
+  return json(request, env, { ok: true });
+}
+
+// The picture is the body (?filename=...). It is only stored here; saving the theme with its key puts it to use.
+async function uploadHomePhoto(request, env, url) {
+  const filename = cleanString(url.searchParams.get("filename"));
+  const extension = filename.includes(".") ? filename.split(".").pop().toLowerCase() : "";
+  const contentType = Object.hasOwn(PHOTO_TYPES, extension) ? PHOTO_TYPES[extension] : "";
+  const size = Number(request.headers.get("Content-Length") || 0);
+  if (!contentType) return json(request, env, { error: "暂不支持这种格式，请选择 JPG、PNG、WEBP、GIF 或 AVIF。" }, 415);
+  if (!size || !request.body) return json(request, env, { error: "没有收到图片内容" }, 411);
+  if (size > MAX_HOME_PHOTO_BYTES) return json(request, env, { error: "底片不能超过 10MB。" }, 413);
+  const key = `home/${crypto.randomUUID()}.${extension === "jpeg" ? "jpg" : extension}`;
+  await env.PHOTOS.put(key, request.body, {
+    httpMetadata: { contentType, cacheControl: "private, max-age=31536000, immutable" }
+  });
+  return json(request, env, { ok: true, photo_key: key }, 201);
+}
+
+// Only the photo in use is served.
+async function serveHomePhoto(request, env, url) {
+  const key = url.pathname.slice(HOME_THEME_FILE_PREFIX.length);
+  const { theme } = HOME_PHOTO_KEY.test(key) ? await readHomeTheme(env) : { theme: null };
+  if (!theme || theme.photo !== key) return new Response("Not found", { status: 404 });
+
+  const object = await env.PHOTOS.get(key, { onlyIf: request.headers, range: request.headers });
+  if (!object) return new Response("Not found", { status: 404 });
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("ETag", object.httpEtag);
+  headers.set("Cache-Control", "private, max-age=31536000, immutable");
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (!("body" in object) || !object.body) return new Response(null, { status: 304, headers });
+  return new Response(object.body, { headers });
+}
+
 /* ---------- router ---------- */
 
 async function route(request, env, url, user, ctx) {
@@ -1922,6 +2034,23 @@ async function route(request, env, url, user, ctx) {
     if (method === "GET") return getLayout(request, env, url);
     if (method === "POST") return saveLayout(request, env, user);
     if (method === "DELETE") return resetLayout(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === HOME_THEME_PATH) {
+    if (method === "GET") return getHomeTheme(request, env, url);
+    if (method === "POST") return saveHomeTheme(request, env, url, user);
+    if (method === "DELETE") return resetHomeTheme(request, env);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname === HOME_THEME_PHOTO_PATH) {
+    if (method === "POST") return uploadHomePhoto(request, env, url);
+    return json(request, env, { error: "Method not allowed" }, 405);
+  }
+
+  if (pathname.startsWith(HOME_THEME_FILE_PREFIX)) {
+    if (method === "GET" || method === "HEAD") return serveHomePhoto(request, env, url);
     return json(request, env, { error: "Method not allowed" }, 405);
   }
 
