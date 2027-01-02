@@ -1,0 +1,174 @@
+/* 换装 (home-theme.js): the home page's background photo and style.
+   <body> gets .home-themed once anything differs from the built-in look, and .home-styled plus
+   data-home-style for the styles other than 抹茶 (matcha). Without those classes nothing here applies, so the
+   normal home page stays exactly as pages.css draws it. */
+
+/* ---------- photo, blur and wash ---------- */
+/* home-theme.js measures the photo and sets how strong the wash behind the counter (--wash-clock) and behind the
+   header (--wash-top) must be; .photo-dark means the photo is dark there, so the text turns light. The wash hangs
+   on the counter itself, so it goes along when 排版 moves the counter. */
+.matcha-home.home-themed{--page:#e9eee0;--wash:247 246 236;--tone:saturate(.95) brightness(1.04);background:var(--page)}
+.matcha-home.home-themed::before{background-color:var(--page);background-image:var(--home-photo,url(assets/home/home-bg.jpg));background-position:var(--home-focus,50% 38%);filter:blur(var(--home-blur,9px)) var(--tone)}
+.matcha-home.home-themed .matcha-shell{background:linear-gradient(180deg,rgb(var(--wash)/var(--wash-top,0)) 0,rgb(var(--wash)/var(--wash-top,0)) 62px,rgb(var(--wash)/0) 170px),rgb(var(--wash)/var(--wash-base,0))}
+.home-themed .love-clock{position:relative}
+.home-themed .love-clock::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:62vw;height:96vh;transform:translate(-50%,-50%);pointer-events:none;
+  background:radial-gradient(closest-side,rgb(var(--wash)/var(--wash-clock,0)) 0,rgb(var(--wash)/var(--wash-clock,0)) 62%,rgb(var(--wash)/calc(var(--wash-clock,0)*.5)) 82%,rgb(var(--wash)/0) 100%)}
+@media(max-width:760px){.home-themed .love-clock::before{width:170vw;height:88vh}}
+.home-themed.photo-dark{--wash:17 19 17;--digits:#fbf6ea;--strong:#fbf6ea;--text:#f5efe2;--accent-text:#e6dcc6;--head-line:#f5efe24d}
+.matcha-home.home-themed.photo-dark .matcha-logo,.matcha-home.home-themed.photo-dark .clock-rest b{color:var(--strong)}
+.matcha-home.home-themed.photo-dark .matcha-logo b,.matcha-home.home-themed.photo-dark .clock-rest i{color:var(--accent-text)}
+.matcha-home.home-themed.photo-dark .matcha-head{border-bottom-color:var(--head-line)}
+.matcha-home.home-themed.photo-dark .matcha-head>span,.matcha-home.home-themed.photo-dark .clock-rest,.matcha-home.home-themed.photo-dark .clock-since{color:var(--text)}
+.matcha-home.home-themed.photo-dark .clock-days strong,.matcha-home.home-themed.photo-dark .clock-days span{color:var(--digits);text-shadow:none}
+.matcha-home.home-themed .matcha-head{text-shadow:none}
+.matcha-home.home-themed:not(.home-styled):not(.photo-dark) .matcha-head>span{color:#3f5a3a}
+.matcha-home.home-themed:not(.home-styled):not(.photo-dark) .clock-days strong,.matcha-home.home-themed:not(.home-styled):not(.photo-dark) .clock-days span{color:#45603d;text-shadow:none}
+
+/* ---------- what every style shares ---------- */
+.matcha-home.home-styled{color:var(--body)}
+.home-styled .matcha-shell::after{display:none}
+.home-styled .matcha-head{border-bottom-color:var(--head-line);text-shadow:none}
+.home-styled .matcha-logo{color:var(--strong)}
+.home-styled .matcha-logo b{color:var(--accent)}
+.home-styled .matcha-head>span{color:var(--text)}
+.matcha-home.home-styled .clock-kicker{padding:0 0 0 .3em;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text)}
+.matcha-home.home-styled .clock-days strong,.matcha-home.home-styled .clock-days span{color:var(--digits);text-shadow:none}
+.matcha-home.home-styled .clock-rest,.matcha-home.home-styled .clock-since{color:var(--text)}
+.matcha-home.home-styled .clock-rest b{color:var(--strong)}
+.matcha-home.home-styled .clock-rest i{color:var(--accent)}
+
+.matcha-home.home-styled .home-wish-note,.matcha-home.home-styled .home-board-note.message-board-tab,.matcha-home.home-styled .home-board-note.message-board-tab:hover,.matcha-home.home-styled .home-door{background:var(--card);border-color:var(--card-line);box-shadow:var(--card-shadow);color:var(--body)}
+.home-styled .home-wish-note small,.home-styled .home-board-note small,.home-styled .home-door small{color:var(--label)}
+.home-styled .home-wish-note h2,.home-styled .home-board-note .home-note-title,.home-styled .home-door h2{color:var(--title)}
+.home-styled .home-wish-note h2 b,.home-styled .home-board-note .home-note-title b,.home-styled .home-door>b{color:var(--accent)}
+.home-styled .home-wish-note ul,.home-styled .home-board-lines{border-top-color:var(--rule)}
+.home-styled .home-wish-note li,.home-styled .home-board-lines>span{border-bottom-color:var(--rule)}
+.home-styled .home-wish-note li em,.home-styled .home-door p,.home-styled .home-note-latest{color:var(--soft)}
+.home-styled .home-wish-note li em b{color:var(--title)}
+.home-styled .home-board-lines>span{color:var(--body)}
+.matcha-home.home-styled .home-wish-note:not(.home-shelf-note) li i{border-color:var(--accent);background:transparent}
+.matcha-home.home-styled .home-wish-note:not(.home-shelf-note) li.has-done i{background:var(--accent);box-shadow:inset 0 0 0 2px var(--card-solid)}
+.home-styled .wish-note-pin,.home-styled .home-board-note .wish-note-pin,.home-styled .home-shelf-note .wish-note-pin{background:var(--pin)}
+.home-styled .home-food-stamp{background:var(--stamp);border-color:var(--stamp-line);outline-color:var(--stamp-ring);color:var(--stamp-text)}
+.home-styled .home-food-stamp b,.home-styled .home-food-stamp small{color:var(--stamp-text)}
+.home-styled .home-trip-tag{background:var(--tag);color:var(--tag-text)}
+.home-styled .home-trip-tag small,.home-styled .home-trip-tag span{color:var(--tag-text)}
+.home-styled .home-trip-tag::before{background:var(--page)}
+.home-styled .feedback-tab{background:var(--tab);color:#fff}
+
+/* ---------- 画报: a gallery page — off-white, black ink, hairlines, one big sans-serif number ---------- */
+.matcha-home[data-home-style="editorial"]{--page:#e8e5de;--wash:241 239 233;--tone:saturate(.82) contrast(.97);
+--digits:#1f201c;--strong:#1f201c;--text:#2f302b;--accent:#6a6a61;--head-line:#1f201c40;
+--card:#fafaf7;--card-solid:#fafaf7;--card-line:#1f201c2e;--card-shadow:none;--title:#1f201c;--body:#33342f;--soft:#62635b;--label:#62635b;--rule:#1f201c2e;--pin:none;
+--stamp:#1f201c;--stamp-line:transparent;--stamp-ring:transparent;--stamp-text:#fafaf7;--tag:#1f201c;--tag-text:#fafaf7;--tab:#1f201c;
+--sans:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif}
+[data-home-style="editorial"] .matcha-logo,[data-home-style="editorial"] .matcha-head>span,[data-home-style="editorial"] .clock-kicker,[data-home-style="editorial"] .clock-rest,[data-home-style="editorial"] .clock-rest b,[data-home-style="editorial"] .clock-since,[data-home-style="editorial"] .clock-days span,
+[data-home-style="editorial"] .home-wish-note,[data-home-style="editorial"] .home-wish-note h2,[data-home-style="editorial"] .home-wish-note li em b,[data-home-style="editorial"] .home-board-note .home-note-title,[data-home-style="editorial"] .home-board-lines>span,[data-home-style="editorial"] .home-note-latest,[data-home-style="editorial"] .home-door h2,[data-home-style="editorial"] .home-door p,[data-home-style="editorial"] .home-food-stamp b,[data-home-style="editorial"] .home-trip-tag b,
+[data-home-style="editorial"] small{font-family:var(--sans)}
+.matcha-home[data-home-style="editorial"] .clock-days strong{font-family:var(--sans);font-weight:700;letter-spacing:-.065em;font-size:clamp(104px,15.5vw,222px)}
+.matcha-home[data-home-style="editorial"] .clock-days{line-height:.86}
+.matcha-home[data-home-style="editorial"] .clock-kicker{font-size:12px;font-weight:600;letter-spacing:.14em}
+.matcha-home[data-home-style="editorial"] .clock-rest b{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.home-styled[data-home-style="editorial"] .home-wish-note h2,.home-styled[data-home-style="editorial"] .home-board-note .home-note-title,.home-styled[data-home-style="editorial"] .home-door h2{font-weight:700;letter-spacing:-.02em}
+[data-home-style="editorial"] .home-door h2{font-size:30px}
+[data-home-style="editorial"] .home-wish-note h2,[data-home-style="editorial"] .home-board-note .home-note-title{font-size:27px}
+[data-home-style="editorial"] .home-door .door-photo img{filter:saturate(.85)}
+/* registration crosses instead of pins */
+.home-styled[data-home-style="editorial"] .wish-note-pin{top:9px;left:auto;right:10px;width:11px;height:11px;margin:0;border-radius:0;box-shadow:none;background:linear-gradient(#1f201c,#1f201c) 50% 50%/11px 1px no-repeat,linear-gradient(#1f201c,#1f201c) 50% 50%/1px 11px no-repeat}
+[data-home-style="editorial"] .home-food-stamp{outline-width:0;box-shadow:none}
+@media(min-width:761px) and (max-height:800px){.matcha-home[data-home-style="editorial"] .clock-days strong{font-size:clamp(100px,11vw,152px)}}
+@media(min-width:761px) and (max-width:1060px){.matcha-home[data-home-style="editorial"] .clock-days strong{font-size:clamp(96px,13vw,138px)}[data-home-style="editorial"] .home-door h2,[data-home-style="editorial"] .home-wish-note h2,[data-home-style="editorial"] .home-board-note .home-note-title{font-size:22px}}
+@media(max-width:760px){.matcha-home[data-home-style="editorial"] .clock-days strong{font-size:124px}}
+
+/* ---------- 旧相册: cream paper, burgundy and coffee ink, washi tape, film grain ---------- */
+.matcha-home[data-home-style="album"]{--page:#eadcc6;--wash:247 237 220;--tone:sepia(.28) saturate(.9) contrast(.96) brightness(1.03);
+--digits:#7a2533;--strong:#5b1d28;--text:#4b3426;--accent:#9a4a3f;--head-line:#4b342640;
+--card:#fbf3e3;--card-solid:#fbf3e3;--card-line:#a5845a3d;--card-shadow:0 1px 2px #4b342633,0 14px 30px #4b342630;--title:#5b1d28;--body:#4b3426;--soft:#765a44;--label:#8a5f3c;--rule:#a5845a66;--pin:#d9a5a0;
+--stamp:radial-gradient(circle,#fbf3e3 0 55%,#efdcc0 56% 100%);--stamp-line:#9a4a3f;--stamp-ring:#fbf3e3;--stamp-text:#7a2533;--tag:#7a2533;--tag-text:#fbf0dc;--tab:#6a4633}
+.matcha-home[data-home-style="album"]::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;mix-blend-mode:multiply;background:radial-gradient(ellipse 75% 70% at 50% 45%,transparent 55%,#6a46334d 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .29 0 0 0 0 .2 0 0 0 0 .15 0 0 0 .55 -.1'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+[data-home-style="album"] .home-wish-note h2,[data-home-style="album"] .home-door h2{font-family:"KaiTi","STKaiti",serif;font-weight:600}
+.matcha-home[data-home-style="album"] .clock-days strong{font-weight:600}
+/* strips of tape instead of pins */
+.home-styled[data-home-style="album"] .wish-note-pin{top:-11px;width:84px;height:23px;margin-left:-42px;border-radius:0;transform:rotate(-2.5deg);opacity:.9;box-shadow:0 1px 3px #4b342630;background:repeating-linear-gradient(90deg,#ffffff38 0 5px,transparent 5px 11px),var(--tape,#d8a49e);clip-path:polygon(0 0,2% 25%,0 50%,2% 75%,0 100%,100% 100%,98% 75%,100% 50%,98% 25%,100% 0)}
+.home-styled[data-home-style="album"] .home-board-note .wish-note-pin{--tape:#b5bd97;transform:rotate(3deg)}
+.home-styled[data-home-style="album"] .home-shelf-note .wish-note-pin{--tape:#d6b787;transform:rotate(1.5deg)}
+.matcha-home.home-styled[data-home-style="album"] .home-board-note.message-board-tab,.matcha-home.home-styled[data-home-style="album"] .home-board-note.message-board-tab:hover{background:linear-gradient(90deg,transparent 18px,#b3574f59 18px,#b3574f59 19px,transparent 19px),repeating-linear-gradient(#fbf3e3 0 33px,#e6d5b9 33px 34px)}
+[data-home-style="album"] .home-door .door-photo{border:6px solid #fffdf6;border-bottom-width:18px;box-shadow:0 2px 8px #4b342640}
+[data-home-style="album"] .home-door .door-photo img{filter:sepia(.18) saturate(.92)}
+
+/* ---------- 夜色: near-black blue with warm gold ---------- */
+.matcha-home[data-home-style="noir"]{--page:#10131a;--wash:12 15 22;--tone:brightness(.66) saturate(.85);
+--digits:#f4e8cf;--strong:#f8efdc;--text:#ece3d0;--accent:#d6b47a;--head-line:#d6b47a4d;
+--card:#181d28f2;--card-solid:#181d28;--card-line:#d6b47a47;--card-shadow:0 18px 40px #00000066;--title:#f4e8cf;--body:#ddd5c5;--soft:#b6ae9f;--label:#c9a86c;--rule:#d6b47a40;--pin:#d6b47a;
+--stamp:#181d28;--stamp-line:#d6b47a;--stamp-ring:#181d28;--stamp-text:#ecd4a4;--tag:#6e222c;--tag-text:#f4e0bb;--tab:#2b3242}
+.matcha-home.home-styled[data-home-style="noir"] .clock-days strong{text-shadow:0 2px 26px #0009}
+[data-home-style="noir"] .home-door .door-photo img{filter:brightness(.86)}
+[data-home-style="noir"] .layout-toggle,[data-home-style="noir"] .theme-toggle{background:#181d28e6;border-color:#d6b47a66;color:#ecd4a4}
+
+/* ---------- 樱粉: pale pink, ivory cards with a fine gold frame ---------- */
+.matcha-home[data-home-style="blush"]{--page:#f4dfdb;--wash:254 244 240;--tone:saturate(.92) brightness(1.05);
+--digits:#96394f;--strong:#7c2c40;--text:#5c2433;--accent:#b8566d;--head-line:#96394f38;
+--card:#fffaf6;--card-solid:#fffaf6;--card-line:#dcb98a;--card-shadow:inset 0 0 0 5px #fffaf6,inset 0 0 0 6px #dcb98a66,0 14px 34px #96394f24;--title:#7c2c40;--body:#64404a;--soft:#855d66;--label:#8f6a35;--rule:#dcb98a8c;--pin:#dd8d9d;
+--stamp:radial-gradient(circle,#fffaf6 0 55%,#f9e1df 56% 100%);--stamp-line:#c96f83;--stamp-ring:#fffaf6;--stamp-text:#96394f;--tag:#a8475e;--tag-text:#fff3ec;--tab:#a8475e}
+[data-home-style="blush"] .home-door{padding:20px 24px 20px 20px}
+
+/* over a dark photo the light styles turn their text light; the wash keeps a hint of the style's own colour */
+.matcha-home.photo-dark[data-home-style="editorial"],.matcha-home.photo-dark[data-home-style="album"],.matcha-home.photo-dark[data-home-style="blush"]{--digits:#fbf6ea;--strong:#fbf6ea;--text:#f5efe2;--head-line:#f5efe24d;--wash:22 21 19}
+.matcha-home.photo-dark[data-home-style="album"]{--digits:#fbeed6;--wash:38 24 17}
+.matcha-home.photo-dark[data-home-style="blush"]{--digits:#ffe9e6;--wash:44 20 28}
+.matcha-home.photo-dark[data-home-style="noir"]{--digits:#f4e8cf;--text:#ece3d0;--head-line:#d6b47a4d;--wash:12 15 22}
+
+/* ---------- 换装 button and panel ---------- */
+.theme-toggle{position:fixed;right:116px;bottom:16px;z-index:60;border:1px solid #79906c55;background:#fbfaf3e6;color:#526b48;border-radius:999px;padding:7px 14px;font:13px inherit;cursor:pointer;box-shadow:0 6px 18px #52694622;opacity:.55;transition:opacity .2s}
+.theme-toggle:hover,.theme-toggle:focus-visible{opacity:1}
+.home-editing .theme-toggle,.theme-open .theme-toggle,.theme-open .layout-toggle{display:none}
+.theme-panel{position:fixed;right:18px;bottom:16px;z-index:90;width:352px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:#fbfaf3;border:1px solid #79906c55;border-radius:14px;box-shadow:0 18px 50px #2733224d;color:#3f5440;font-size:13px;overflow:hidden}
+.theme-panel[hidden],.theme-panel [hidden]{display:none}
+.theme-scroll{overflow-y:auto;padding:16px 18px 6px;overscroll-behavior:contain}
+.theme-panel h2{margin:0 0 12px;font-size:18px;font-weight:600;color:#34482f}
+.theme-panel h3{margin:16px 0 8px;font-size:13px;font-weight:600;color:#34482f}
+.theme-photo-row{display:grid;grid-template-columns:132px 1fr;gap:12px;align-items:start}
+.theme-focus{position:relative;display:grid;place-items:center;width:132px;height:112px;padding:0;border:0;border-radius:8px;background:#e6eadc;overflow:hidden;cursor:crosshair;touch-action:none}
+.theme-focus img{display:block;max-width:132px;max-height:112px;pointer-events:none}
+.theme-focus i{position:absolute;width:20px;height:20px;margin:-10px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px #26401f,inset 0 0 0 1px #26401f;pointer-events:none}
+.theme-photo-buttons{display:grid;gap:7px}
+.theme-panel button.plain,.theme-actions button{border:1px solid #79906c66;background:#fff;border-radius:8px;padding:8px 12px;font:inherit;color:#3f5440;cursor:pointer}
+.theme-panel button.plain:hover,.theme-actions button:hover{background:#eef2e6}
+.theme-hint{margin:7px 0 0;font-size:12px;line-height:1.5;color:#667760}
+.theme-wall{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;max-height:232px;margin-top:10px;overflow-y:auto}
+.theme-wall button{aspect-ratio:1;padding:0;border:0;border-radius:5px;background:#e6eadc;overflow:hidden;cursor:pointer}
+.theme-wall img{display:block;width:100%;height:100%;object-fit:cover}
+.theme-wall button:hover{box-shadow:0 0 0 2px #526b48}
+.theme-wall p{grid-column:1/-1;margin:6px 0;font-size:12px;color:#667760}
+.theme-steps{display:grid;grid-template-columns:52px 1fr;gap:8px 10px;align-items:center;margin-top:14px}
+.theme-steps>span{font-weight:600;color:#34482f}
+.theme-steps>div{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #79906c66;border-radius:8px;overflow:hidden}
+.theme-steps button{border:0;border-right:1px solid #79906c40;background:#fff;padding:7px 4px;font:inherit;color:#3f5440;cursor:pointer}
+.theme-steps button:last-child{border-right:0}
+.theme-steps button[aria-pressed="true"]{background:#526b48;color:#fff}
+.theme-styles{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.theme-styles button{padding:0;border:0;background:none;font:inherit;font-size:12px;color:#3f5440;cursor:pointer}
+.theme-styles span{display:grid;place-items:center;height:54px;margin-bottom:5px;border:1px solid #0000001f;border-radius:8px;font:600 25px/1 "Cormorant Garamond",serif}
+.theme-styles button[aria-pressed="true"]{font-weight:600;color:#26401f}
+.theme-styles button[aria-pressed="true"] span{box-shadow:0 0 0 2px #fbfaf3,0 0 0 4px #526b48}
+.theme-status{margin:0;padding:8px 18px 0;font-size:12px;line-height:1.5;color:#a04a39}
+.theme-status:empty{display:none}
+.theme-actions{display:flex;gap:8px;padding:12px 18px 14px}
+.theme-actions button:first-child{margin-right:auto}
+.theme-actions .primary{background:#526b48;border-color:#526b48;color:#fff}
+.theme-actions .primary:hover{background:#44593c}
+.theme-panel button:disabled{opacity:.5;cursor:default}
+.theme-panel button:focus-visible{outline:2px solid #26401f;outline-offset:2px}
+@media(max-width:760px){
+.theme-toggle{right:14px;bottom:calc(14px + env(safe-area-inset-bottom));opacity:.9}
+/* a low sheet, so the counter and the photo stay visible above it while choosing */
+.theme-panel{left:0;right:0;bottom:0;width:auto;max-height:58vh;max-height:58dvh;border-width:1px 0 0;border-radius:16px 16px 0 0}
+.theme-scroll{padding-top:12px}
+.theme-panel h2{margin-bottom:8px;font-size:16px}
+.theme-panel h3{margin:10px 0 7px}
+.theme-focus{height:92px}
+.theme-focus img{max-height:92px}
+.theme-hint{margin-top:5px}
+.theme-actions{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.theme-steps button,.theme-panel button.plain,.theme-actions button{min-height:40px}
+}
